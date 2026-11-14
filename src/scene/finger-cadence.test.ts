@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { Mesh, MeshStandardMaterial, Quaternion, Vector3 } from "three";
-import { DEFAULT_PALETTE, parseAlgorithm, snapshots, SOLVED } from "../core/cube";
+import { applyAlgorithm, DEFAULT_PALETTE, parseAlgorithm, snapshots, SOLVED } from "../core/cube";
+import { solveCFOP } from "../core/cfop";
 import { CubeModel } from "./cube-model";
 import { compileFingerSolve } from "./finger-solve-program";
-import { retimeFingerProgram } from "./finger-cadence";
+import { compileCompetitionProgram, retimeFingerProgram } from "./finger-cadence";
 import { hasMeasuredSupport, measureContact } from "./finger-contact";
+import { createGripLibraryC114 } from "../wuji-samples/grip-library-c114";
+import { compileGripSolveC114 } from "../wuji-samples/grip-solve-c114";
 
 const algorithm = "R U2' R' F B' D2 x U x' M Rw U Rw'";
 
@@ -89,4 +92,69 @@ describe("finger cadence", () => {
     const empty = compileFingerSolve([]);
     expect(retimeFingerProgram(empty)).toBe(empty);
   });
+
+  it("compiles competition mode for library demos and a 50-60 move personal solve with >= 2.05/60s per turn, majority turn time, and 3-point support without clipping", () => {
+    for (const id of ["gan-f2l-01", "gan-oll-27", "gan-pll-08"]) {
+      const teaching = createGripLibraryC114(id);
+      const competition = compileCompetitionProgram(teaching, { personal: false });
+      expect(competition.steps.map((s) => s.move)).toEqual(teaching.steps.map((s) => s.move));
+      expect(competition.duration).toBeLessThan(teaching.duration * 0.25);
+      const turnDuration = competition.segments
+        .filter((s) => s.stage === "TURN")
+        .reduce((sum, s) => sum + s.duration, 0);
+      expect(turnDuration / competition.duration).toBeGreaterThan(0.5);
+      for (const seg of competition.segments) {
+        if (seg.stage === "TURN") {
+          expect(seg.duration).toBeGreaterThanOrEqual(2.05 / 60 - 1e-9);
+        }
+        const mid = competition.sample(seg.start + seg.duration / 2);
+        const stepMove = competition.steps[mid.index]?.move;
+        const move =
+          ["TURN", "CONTACT"].includes(mid.stage) ||
+          (stepMove?.kind === "rotation" && mid.contacts?.some((c) => c.role === "drive"))
+            ? stepMove
+            : undefined;
+        expect(hasMeasuredSupport(mid, mid.contacts!, move, mid.angle, mid.orientation)).toBe(true);
+        for (const c of mid.contacts!) {
+          expect(measureContact(mid[c.side], c, move, mid.angle, mid.orientation).valid).toBe(true);
+        }
+      }
+    }
+
+    const scramble = "R U R' U' F' U2 L D2 B2 R' U F2 D' L2 U'";
+    const solved = solveCFOP(applyAlgorithm(SOLVED, scramble));
+    const moves = parseAlgorithm(solved.solution);
+    expect(moves.length).toBeGreaterThanOrEqual(50);
+    expect(moves.length).toBeLessThanOrEqual(60);
+
+    const personalTeaching = compileGripSolveC114(moves);
+    const personalComp = compileCompetitionProgram(personalTeaching, { personal: true });
+    expect(personalComp.steps.map((s) => s.move)).toEqual(personalTeaching.steps.map((s) => s.move));
+    expect(personalComp.duration).toBeGreaterThanOrEqual(5);
+    expect(personalComp.duration).toBeLessThanOrEqual(5.6);
+
+    const turnDuration = personalComp.segments
+      .filter((s) => s.stage === "TURN")
+      .reduce((sum, s) => sum + s.duration, 0);
+    expect(turnDuration / personalComp.duration).toBeGreaterThan(0.5);
+
+    for (const seg of personalComp.segments) {
+      if (seg.stage === "TURN") {
+        expect(seg.duration).toBeGreaterThanOrEqual(2.05 / 60 - 1e-9);
+      }
+      for (const frac of [0.15, 0.5, 0.85]) {
+        const frame = personalComp.sample(seg.start + seg.duration * frac);
+        const stepMove = personalComp.steps[frame.index]?.move;
+        const move =
+          ["TURN", "CONTACT"].includes(frame.stage) ||
+          (stepMove?.kind === "rotation" && frame.contacts?.some((c) => c.role === "drive"))
+            ? stepMove
+            : undefined;
+        expect(hasMeasuredSupport(frame, frame.contacts!, move, frame.angle, frame.orientation)).toBe(true);
+        for (const c of frame.contacts!) {
+          expect(measureContact(frame[c.side], c, move, frame.angle, frame.orientation).valid).toBe(true);
+        }
+      }
+    }
+  }, 30000);
 });
