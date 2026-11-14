@@ -579,12 +579,15 @@
 }
 
 .cd-app.is-hero .cd-main {
+  grid-template-columns: minmax(0, 1fr) !important;
   grid-template-rows: minmax(0, 1fr) !important;
   height: 100%;
   min-height: 0;
 }
 
 .cd-app.is-hero .cd-viewport {
+  grid-column: 1 / -1 !important;
+  grid-row: 1 / -1 !important;
   height: 100%;
   min-height: 100%;
   background: radial-gradient(circle at 50% 42%, #132330 0%, #091118 56%, #05090d 100%);

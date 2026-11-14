@@ -187,16 +187,16 @@ export class CubeModel {
             ) {
               mesh.material = isF2LPair
                 ? this.focusedMaterials[mapped]
-                : faces.includes(topColor) && !isCenter
+                : !isCenter
                   ? this.dimmedMaterials[mapped]
                   : this.materials[mapped];
             } else if (focusMode === "oll") {
               mesh.material =
-                cubie.coord.y === 1
-                  ? logical === topColor
-                    ? this.focusedMaterials[mapped]
-                    : this.dimmedMaterials[mapped]
-                  : this.materials[mapped];
+                cubie.coord.y === 1 && logical === topColor
+                  ? this.focusedMaterials[mapped]
+                  : !isCenter
+                    ? this.dimmedMaterials[mapped]
+                    : this.materials[mapped];
             } else {
               mesh.material =
                 cubie.coord.y === 1

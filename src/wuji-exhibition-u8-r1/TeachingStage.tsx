@@ -200,10 +200,15 @@ const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function N
    setPlaybackMode(mode){
     if(mode===currentPlaybackMode)return;
     advanceTo(performance.now());
-    const oldDur=program?.duration??0,ratio=oldDur>0?Math.min(1,Math.max(0,time/oldDur)):0;
+    const oldProg=program,oldFrame=currentFrame(),curStep=oldFrame?oldFrame.index:0;
+    const oldStart=oldProg?sourceBoundary(oldProg,curStep):0,oldEnd=oldProg?sourceBoundary(oldProg,curStep+1):0;
+    const stepFrac=oldProg&&oldFrame?.complete?1:oldEnd>oldStart?Math.min(1,Math.max(0,(time-oldStart)/(oldEnd-oldStart))):0;
     currentPlaybackMode=mode;
     program=mode==='competition'?resolveCompetitionProgram(baseProgram,sourceKey,personal):baseProgram;
-    time=program?ratio*program.duration:0;
+    if(program){
+     if(oldFrame?.complete||curStep>=program.steps.length)time=program.duration;
+     else{const ns=sourceBoundary(program,curStep),ne=sourceBoundary(program,curStep+1);time=ns+stepFrac*Math.max(0,ne-ns);}
+    }else time=0;
     if(mode==='competition')stopTarget=null;
     dirty=true;wake();emit(true);
    },
