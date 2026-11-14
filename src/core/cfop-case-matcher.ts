@@ -1,5 +1,6 @@
 import {
   COLOR_NAMES,
+  FACES,
   NORMALS,
   SLOTS,
   SOLVED,
@@ -12,9 +13,12 @@ import {
 import type { SessionPhase } from "./session";
 import { CFOP_CASES, type CFOPCase } from "../learning/cfop-library";
 
+export type F2LSlotId = "FR" | "FL" | "BR" | "BL";
+
 export interface ExplainableSubstage {
   id: string;
   phase: "cross" | "f2l" | "oll" | "pll";
+  slot?: F2LSlotId;
   title: string;
   detail: string;
   start: number;
@@ -55,8 +59,8 @@ const CROSS_EDGES: readonly { id: string; faces: readonly [Face, Face] }[] = [
   { id: "DL", faces: ["D", "L"] },
 ];
 
-const F2L_SLOTS: readonly {
-  id: string;
+export const F2L_SLOTS: readonly {
+  id: F2LSlotId;
   yaw: number;
   corner: readonly [Face, Face, Face];
   edge: readonly [Face, Face];
@@ -67,6 +71,10 @@ const F2L_SLOTS: readonly {
   { id: "BL", yaw: 2, corner: ["D", "B", "L"], edge: ["B", "L"], sideFaces: ["B", "L"] },
   { id: "FL", yaw: 3, corner: ["D", "L", "F"], edge: ["L", "F"], sideFaces: ["L", "F"] },
 ];
+
+function centerColorAt(state: string, spatialFace: Face): Face {
+  return (state[FACES.indexOf(spatialFace) * 9 + 4] as Face) ?? spatialFace;
+}
 
 function rotateY(v: Vec3, turns: number): Vec3 {
   let [x, y, z] = v;
@@ -112,8 +120,12 @@ function getF2lSignatureTable(): Map<string, CFOPCase> {
   _f2lSignatureTable = new Map();
   for (const item of CFOP_CASES.filter((c) => c.stage === "F2L")) {
     const state = applyAlgorithm(SOLVED, item.setup);
-    const cSticker = findStickerOfCubie(state, ["U", "F", "R"], "U");
-    const eSticker = findStickerOfCubie(state, ["F", "R"], "F");
+    // In CFOP_CASES, setup starts with x2 so spatial D/F/R centers have colors U/B/R.
+    const bottomColor = centerColorAt(state, "D");
+    const frontColor = centerColorAt(state, "F");
+    const rightColor = centerColorAt(state, "R");
+    const cSticker = findStickerOfCubie(state, [bottomColor, frontColor, rightColor], bottomColor);
+    const eSticker = findStickerOfCubie(state, [frontColor, rightColor], frontColor);
     if (!cSticker || !eSticker) continue;
     const key = JSON.stringify([
       cSticker.position,
@@ -130,18 +142,23 @@ function getF2lSignatureTable(): Map<string, CFOPCase> {
 
 export function matchF2LSlotCase(
   state: string,
-  slot: (typeof F2L_SLOTS)[number],
+  slot: (typeof F2L_SLOTS)[number] = F2L_SLOTS[0],
+  allowAuf = true,
 ): CFOPCase | undefined {
   const [bottomFace, frontFace, rightFace] = slot.corner;
-  const cSticker = findStickerOfCubie(state, [bottomFace, frontFace, rightFace], bottomFace);
-  const eSticker = findStickerOfCubie(state, [frontFace, rightFace], frontFace);
+  const bottomColor = centerColorAt(state, bottomFace);
+  const frontColor = centerColorAt(state, frontFace);
+  const rightColor = centerColorAt(state, rightFace);
+  const cSticker = findStickerOfCubie(state, [bottomColor, frontColor, rightColor], bottomColor);
+  const eSticker = findStickerOfCubie(state, [frontColor, rightColor], frontColor);
   if (!cSticker || !eSticker) return undefined;
-  const cPos = rotateY(cSticker.position, -slot.yaw);
-  const cNorm = rotateY(cSticker.normal, -slot.yaw);
-  const ePos = rotateY(eSticker.position, -slot.yaw);
-  const eNorm = rotateY(eSticker.normal, -slot.yaw);
+  const cPos = rotateY(cSticker.position, slot.yaw);
+  const cNorm = rotateY(cSticker.normal, slot.yaw);
+  const ePos = rotateY(eSticker.position, slot.yaw);
+  const eNorm = rotateY(eSticker.normal, slot.yaw);
   const table = getF2lSignatureTable();
-  for (let auf = 0; auf < 4; auf++) {
+  const maxAuf = allowAuf ? 4 : 1;
+  for (let auf = 0; auf < maxAuf; auf++) {
     const cp = cPos[1] === 1 ? rotateY(cPos, auf) : cPos;
     const cn = cPos[1] === 1 ? rotateY(cNorm, auf) : cNorm;
     const ep = ePos[1] === 1 ? rotateY(ePos, auf) : ePos;
@@ -368,13 +385,16 @@ export function buildExplainableSubstages(
                 `${colorName(s.sideFaces[0])}${colorName(s.sideFaces[1])}槽`,
             )
             .join("、");
-          const matchedF2L =
-            newlySolved.length > 0
-              ? matchF2LSlotCase(states[cursor], newlySolved[0]) ??
-                (cursor + 1 < k
-                  ? matchF2LSlotCase(states[cursor + 1], newlySolved[0])
-                  : undefined)
-              : undefined;
+          const targetSlot = newlySolved[0];
+          let matchedF2L: CFOPCase | undefined;
+          if (targetSlot) {
+            for (const allowAuf of [false, true]) {
+              for (let sIdx = cursor; sIdx < k && !matchedF2L; sIdx++) {
+                matchedF2L = matchF2LSlotCase(states[sIdx], targetSlot, allowAuf);
+              }
+              if (matchedF2L) break;
+            }
+          }
           const sliceMoves = moves
             .slice(cursor, k)
             .map((m) => m.notation)
@@ -382,6 +402,7 @@ export function buildExplainableSubstages(
           out.push({
             id: `f2l-${pairIdx}`,
             phase: "f2l",
+            ...(targetSlot ? { slot: targetSlot.id } : {}),
             title: `F2L 第 ${pairIdx} 槽`,
             detail: slotDesc ? `配对并入槽：${slotDesc}` : `完成前两层收尾`,
             start: cursor,
