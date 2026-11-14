@@ -1,5 +1,5 @@
 import{openingView}from'../wuji-exhibition-u8-r1/opening-view';
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   ChevronDown,
@@ -39,7 +39,11 @@ import {
   readDemoPreferences,
   saveDemoPreferences,
 } from "../wuji-exhibition-u8-r1/preferences";
-import TeachingStage, { type StageFollowMode, type StageLoopMode } from "../wuji-exhibition-u8-r1/TeachingStage";
+import TeachingStage, {
+  type StageFollowMode,
+  type StageLoopMode,
+  type StagePlaybackMode,
+} from "../wuji-exhibition-u8-r1/TeachingStage";
 import { SourceAlgorithm } from "../wuji-exhibition-u8-r1/SourceAlgorithm";
 import type {
   DemonstratorHandle,
@@ -51,8 +55,12 @@ import "../demonstrator/demonstrator.css";
 import '../wuji-exhibition-u8-r1/solve.css';
 import './mobile-capture.css';
 import { useRestore } from '../wuji-solve-u9-r1/use-restore';
-import{SolveCapture}from'../wuji-solve-v1/Capture';
 import{exportSession}from'../core/session';
+import { getShowcaseRestoreSource, getShowcaseSolveSession } from "./showcase-presets";
+
+const LazySolveCapture = lazy(() =>
+  import("../wuji-solve-v1/Capture").then((m) => ({ default: m.SolveCapture })),
+);
 
 type LearningStatus = "favorite" | "learning" | "mastered";
 const LEARNING_PROGRESS_KEY = "axis.cfop-learning-progress.v1";
@@ -174,8 +182,14 @@ export default function ExhibitionApp() {
   const [loopGroup, setLoopGroup] = useState<number | null>(null);
   const [loopMode, setLoopMode] = useState<StageLoopMode>("off");
   const [followMode, setFollowMode] = useState<StageFollowMode>("off");
+  const [playbackMode, setPlaybackMode] = useState<StagePlaybackMode>("teaching");
   const [focusTarget, setFocusTarget] = useState(false);
   const [autoCamera, setAutoCamera] = useState(false);
+  const [heroOpen, setHeroOpen] = useState(() => {
+    const p = window.location.pathname;
+    return p === "/" || p === "" || p.endsWith("/index.html") || window.location.search.includes("hero=1");
+  });
+  const [heroShowcase, setHeroShowcase] = useState<"gan-pll-08" | "solve-54" | "gan-pll-21">("gan-pll-08");
   const [undoHint, setUndoHint] = useState("");
   const [view, setView] = useState<"solver" | "side" | "back">(()=>openingView(formula));
   const [routeNotice, setRouteNotice] = useState(
@@ -255,6 +269,7 @@ export default function ExhibitionApp() {
   const choose = (item: CFOPCase, variant?: number) => {
     const selectedVariant = variant ?? getCaseFormulas(item.id).find(record => isDemonstrationAvailable(record.id))?.variant ?? 0;
     stage.current?.pause();
+    setHeroOpen(false);
     setLoopGroup(null);
     setLoopMode("off");
     setUndoHint("");
@@ -366,7 +381,7 @@ export default function ExhibitionApp() {
   }, [drawer, compact]);
 
   useEffect(()=>{stage.current?.pause();setLoopGroup(null);setLoopMode("off");setUndoHint("");setDrawer(null);if(!personal)flow.closeCapture();document.title=personal?'还原我的魔方 · AXIS':document.title;},[personal,flow]);
-  const modeTo=(own:boolean)=>{stage.current?.pause();navigate(own?'/solve':formulaHref(formula.case.id,formula.variant));};
+  const modeTo=(own:boolean)=>{stage.current?.pause();setHeroOpen(false);navigate(own?'/solve':formulaHref(formula.case.id,formula.variant));};
   const stepBackward = useCallback(() => {
     const prevIdx = Math.max(0, status.completed - 1);
     const undoneStep = source?.steps[prevIdx];
@@ -422,6 +437,37 @@ export default function ExhibitionApp() {
     ? `持方：上[${COLOR_NAMES[activePalette.U]}] · 前[${COLOR_NAMES[activePalette.F]}] · 右[${COLOR_NAMES[activePalette.R]}]`
     : "持方：上[黄] · 前[蓝] · 右[红] · 底[白]";
   const currentCaseStatus = learningProgress[formula.case.id];
+  const loadSampleSolve = useCallback(async () => {
+    stage.current?.pause();
+    const session = getShowcaseSolveSession();
+    const file = new File([JSON.stringify(session)], "axis-54-solve.json", {
+      type: "application/json",
+    });
+    await flow.importSession(file);
+  }, [flow]);
+  const heroFormula = useMemo(() => {
+    const targetId = heroShowcase === "gan-pll-21" ? "gan-pll-21" : "gan-pll-08";
+    return getCaseFormulas(targetId)[0] ?? formula;
+  }, [heroShowcase, formula]);
+  const heroRestoreSource = useMemo(
+    () => (heroOpen && heroShowcase === "solve-54" ? getShowcaseRestoreSource() : null),
+    [heroOpen, heroShowcase],
+  );
+  const stageFormula = heroOpen ? heroFormula : formula;
+  const stagePersonal = heroOpen ? heroShowcase === "solve-54" : personal;
+  const stageRestore = heroOpen
+    ? heroShowcase === "solve-54"
+      ? heroRestoreSource
+      : null
+    : restore.source;
+  const stagePlaybackMode: StagePlaybackMode = heroOpen ? "competition" : playbackMode;
+  const switchPlaybackMode = (nextMode: StagePlaybackMode) => {
+    setPlaybackMode(nextMode);
+    if (nextMode === "competition") {
+      setAutoCamera(false);
+      setFollowMode("off");
+    }
+  };
   const catalogue = (
     <>
       <div className="cd-library-title">
@@ -525,7 +571,7 @@ export default function ExhibitionApp() {
   );
 
   return (
-    <div className={`cd-app solve-app ${personal?"is-personal":""}`}>
+    <div className={`cd-app solve-app ${personal?"is-personal":""} ${heroOpen ? "is-hero" : ""}`}>
       <header className="cd-header">
         <a
           href="/"
@@ -542,6 +588,13 @@ export default function ExhibitionApp() {
         </a>
         <nav className="solve-modes" aria-label="展台模式"><button aria-pressed={!personal} onClick={()=>modeTo(false)}>CFOP公式</button><button aria-pressed={personal} onClick={()=>modeTo(true)}>还原我的魔方</button></nav>
         <div className="cd-header-right">
+          <button
+            type="button"
+            className="cd-tool cd-hero-reopen"
+            onClick={() => setHeroOpen(true)}
+          >
+            竞速首秀
+          </button>
           <span className="cd-desktop-label">看清接触。跟上每一步。</span>
           <button hidden={personal}
             className="cd-icon"
@@ -559,7 +612,7 @@ export default function ExhibitionApp() {
           </aside>
         )}
         <main className="cd-main" aria-label="机械指法展台">
-          {personal?<div className="cd-stage-top solve-heading"><div><span className="cd-kicker">YOUR CUBE / 本机处理</span><h1>还原我的魔方</h1></div><button className="cd-select-button" onClick={()=>{stage.current?.pause();flow.openCapture();}}>{recovery?'重新录入':'拍摄 / 导入六面'}</button><button className="cd-tool" onClick={()=>importFile.current?.click()}>导入局面</button><input ref={importFile} hidden type="file" accept=".json,application/json" aria-label="导入局面文件" onChange={e=>{const file=e.target.files?.[0];if(file){stage.current?.pause();void flow.importSession(file);}e.target.value='';}}/></div>:(
+          {personal?<div className="cd-stage-top solve-heading"><div><span className="cd-kicker">YOUR CUBE / 本机处理</span><h1>还原我的魔方</h1></div><button className="cd-select-button" onClick={()=>{stage.current?.pause();flow.openCapture();}}>{recovery?'重新录入':'拍摄 / 导入六面'}</button><button className="cd-tool" onClick={()=>{void loadSampleSolve();}}>54步实测样片</button><button className="cd-tool" onClick={()=>importFile.current?.click()}>导入局面</button><input ref={importFile} hidden type="file" accept=".json,application/json" aria-label="导入局面文件" onChange={e=>{const file=e.target.files?.[0];if(file){stage.current?.pause();void flow.importSession(file);}e.target.value='';}}/></div>:(
           <div className="cd-stage-top">
             <div>
               <span className="cd-kicker">
@@ -599,19 +652,93 @@ export default function ExhibitionApp() {
           <div className="cd-viewport">
             <TeachingStage
               ref={stage}
-              formula={formula}
-              personal={personal}
-              restore={restore.source}
+              formula={stageFormula}
+              personal={stagePersonal}
+              restore={stageRestore}
               onView={setView}
               speed={preferences.speed}
               ghostHands={preferences.ghostHands}
               loopGroup={loopGroup}
-              loopMode={loopMode}
+              loopMode={heroOpen ? "all" : loopMode}
               followMode={followMode}
               focusTarget={focusTarget}
               autoCamera={autoCamera}
+              playbackMode={stagePlaybackMode}
+              heroMode={heroOpen}
+              autoPlay={heroOpen}
               onStatus={updateStatus}
             />
+            {heroOpen && (
+              <div className="cd-hero-overlay" role="region" aria-label="AXIS 竞速首秀展台">
+                <div className="cd-hero-top">
+                  <div className="cd-hero-brand">
+                    <span className="cd-brand-mark">A</span>
+                    <div>
+                      <strong>AXIS · 灵巧手魔方竞速展台</strong>
+                      <span>WHITE WUJI DEXTEROUS HAND · PRO SPEED SHOWCASE</span>
+                    </div>
+                  </div>
+                  <div className="cd-hero-Presets" role="group" aria-label="首秀演示切换">
+                    <button
+                      type="button"
+                      className={heroShowcase === "gan-pll-08" ? "is-active" : ""}
+                      aria-pressed={heroShowcase === "gan-pll-08"}
+                      onClick={() => setHeroShowcase("gan-pll-08")}
+                    >
+                      PLL 08 · T-Perm
+                    </button>
+                    <button
+                      type="button"
+                      className={heroShowcase === "solve-54" ? "is-active" : ""}
+                      aria-pressed={heroShowcase === "solve-54"}
+                      onClick={() => setHeroShowcase("solve-54")}
+                    >
+                      5秒全复原 · 54步
+                    </button>
+                    <button
+                      type="button"
+                      className={heroShowcase === "gan-pll-21" ? "is-active" : ""}
+                      aria-pressed={heroShowcase === "gan-pll-21"}
+                      onClick={() => setHeroShowcase("gan-pll-21")}
+                    >
+                      PLL 21 · Na-Perm
+                    </button>
+                  </div>
+                </div>
+                <div className="cd-hero-bottom">
+                  <div className="cd-hero-copy">
+                    <div className="cd-hero-badges">
+                      <span className="cd-hero-pill is-accent">竞速 约5秒 · {(status.duration ?? 0).toFixed(2)}s</span>
+                      <span className="cd-hero-pill">11+ TPS 职业节拍</span>
+                      <span className="cd-hero-pill">三点真实承托 · 零穿模</span>
+                    </div>
+                    <h2>5 秒极速复原，也能拆解每一记指尖拨层</h2>
+                    <p>
+                      白色灵巧手驱动 121 套 CFOP 标准算法与六面实拍解算。在职业竞速连拨与教学原速之间随时切换。
+                    </p>
+                  </div>
+                  <div className="cd-hero-actions">
+                    <button
+                      type="button"
+                      className="cd-hero-cta"
+                      onClick={() => setHeroOpen(false)}
+                    >
+                      开始探索
+                    </button>
+                    <button
+                      type="button"
+                      className="cd-hero-secondary"
+                      onClick={() => {
+                        setHeroOpen(false);
+                        modeTo(true);
+                      }}
+                    >
+                      还原我的魔方 (/solve)
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
             <div className="cd-view-tools">
               <button
                 className="cd-tool"
@@ -653,8 +780,9 @@ export default function ExhibitionApp() {
                 聚焦目标
               </button>
               <button
-                className={`cd-tool ${autoCamera ? "is-on" : ""}`}
-                aria-pressed={autoCamera}
+                className={`cd-tool ${autoCamera && playbackMode === "teaching" ? "is-on" : ""}`}
+                aria-pressed={autoCamera && playbackMode === "teaching"}
+                disabled={playbackMode === "competition"}
                 onClick={() => setAutoCamera((v) => !v)}
               >
                 智能跟拍
@@ -708,7 +836,10 @@ export default function ExhibitionApp() {
                     <span className="cd-kicker">从你手中的魔方开始</span>
                     <h2>录入六个面，看完整复原</h2>
                     <p>连续拍摄或导入照片，逐格核对后再计算。照片仅在本机处理。</p>
-                    <button className="cd-play" onClick={flow.openCapture}>拍摄 / 导入六面</button>
+                    <div className="solve-empty-actions">
+                      <button className="cd-play" onClick={flow.openCapture}>拍摄 / 导入六面</button>
+                      <button type="button" className="cd-tool solve-sample-button" onClick={() => void loadSampleSolve()}>54步实测样片</button>
+                    </div>
                     <small>颜色草稿可保存在本机；刷新后需重新导入照片。</small>
                   </>
                 )}
@@ -726,6 +857,29 @@ export default function ExhibitionApp() {
           <section className="cd-player" aria-label="公式与播放控制">
             <div className="cd-player-heading">
               <span className="cd-kicker">{personal?"复原步骤":"原表公式"}</span>
+              <div className="cd-mode-switch" role="group" aria-label="演示节奏模式">
+                <button
+                  type="button"
+                  className={playbackMode === "teaching" ? "is-on" : ""}
+                  aria-pressed={playbackMode === "teaching"}
+                  onClick={() => switchPlaybackMode("teaching")}
+                >
+                  教学原速
+                </button>
+                <button
+                  type="button"
+                  className={playbackMode === "competition" ? "is-on" : ""}
+                  aria-pressed={playbackMode === "competition"}
+                  onClick={() => switchPlaybackMode("competition")}
+                >
+                  竞速 约5秒
+                </button>
+                {playbackMode === "competition" && (
+                  <span className="cd-competition-duration" aria-label="当前竞速实测时长">
+                    实测 {(status.duration ?? 0).toFixed(2)}s
+                  </span>
+                )}
+              </div>
               <div className="cd-variants">
                 {!personal&&getCaseFormulas(formula.case.id).length > 1 &&
                   getCaseFormulas(formula.case.id).map((record) => (
@@ -837,7 +991,7 @@ export default function ExhibitionApp() {
                   <span>速度</span>
                   <select
                     aria-label="演示速度"
-                    disabled={!demonstrationAvailable}
+                    disabled={!demonstrationAvailable || playbackMode === "competition"}
                     value={preferences.speed}
                     onChange={(event) =>
                       savePreferences({ speed: Number(event.target.value) })
@@ -851,9 +1005,9 @@ export default function ExhibitionApp() {
                 </label>
                 <button
                   type="button"
-                  className={`cd-loop cd-follow-toggle ${followMode !== "off" ? "is-on" : ""}`}
-                  disabled={!canOperate || (personal && total === 0)}
-                  aria-pressed={followMode !== "off"}
+                  className={`cd-loop cd-follow-toggle ${followMode !== "off" && playbackMode === "teaching" ? "is-on" : ""}`}
+                  disabled={!canOperate || (personal && total === 0) || playbackMode === "competition"}
+                  aria-pressed={followMode !== "off" && playbackMode === "teaching"}
                   aria-label="跟做自动停稳模式"
                   onClick={() =>
                     setFollowMode((cur) =>
@@ -862,7 +1016,7 @@ export default function ExhibitionApp() {
                   }
                 >
                   <span>
-                    {followMode === "off"
+                    {playbackMode === "competition" || followMode === "off"
                       ? "跟做:连续"
                       : followMode === "step"
                         ? "跟做:单步停"
@@ -950,7 +1104,22 @@ export default function ExhibitionApp() {
           </div>
         </div>
       )}
-      {personal&&restore.capturing&&<div className="solve-capture-modal" role="dialog" aria-modal="true" aria-label="录入我的魔方"><SolveCapture onImport={file=>flow.importSession(file)} onRestart={flow.inputChanged} onClose={flow.closeCapture} onChange={flow.inputChanged} onAccept={(state,palette)=>void flow.submit(state,palette)} busy={restore.busy} externalError={restore.error} onCancelSolve={flow.cancel}/></div>}
+      {personal&&restore.capturing&&(
+        <div className="solve-capture-modal" role="dialog" aria-modal="true" aria-label="录入我的魔方">
+          <Suspense fallback={<div className="solve-capture-loading" role="status">正在加载六面录入工作台…</div>}>
+            <LazySolveCapture
+              onImport={file=>flow.importSession(file)}
+              onRestart={flow.inputChanged}
+              onClose={flow.closeCapture}
+              onChange={flow.inputChanged}
+              onAccept={(state,palette)=>void flow.submit(state,palette)}
+              busy={restore.busy}
+              externalError={restore.error}
+              onCancelSolve={flow.cancel}
+            />
+          </Suspense>
+        </div>
+      )}
     </div>
   );
 }

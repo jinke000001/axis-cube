@@ -9,6 +9,26 @@ import { contactTarget } from '../scene/finger-contact';
 import metadata from '../scene/finger-rig.json';
 import { fingerJoints } from '../scene/finger-rig';
 
+const HANDS_MODEL_URL = '/models/wuji-teaching/wuji-teaching-hands.glb';
+let sharedHandsPromise: Promise<Group> | null = null;
+
+export function preloadWujiHandsModel(): Promise<Group> {
+  if (!sharedHandsPromise) {
+    sharedHandsPromise = new GLTFLoader()
+      .loadAsync(HANDS_MODEL_URL)
+      .then((gltf) => gltf.scene)
+      .catch((err) => {
+        sharedHandsPromise = null;
+        throw err;
+      });
+  }
+  return sharedHandsPromise;
+}
+
+if (typeof window !== 'undefined' && typeof window.location?.origin === 'string' && /^https?:/.test(window.location.protocol)) {
+  void preloadWujiHandsModel().catch(() => {});
+}
+
 export class WujiSampleView {
   readonly scene=new Scene();
   readonly camera=new PerspectiveCamera(36,1,.01,8);
@@ -29,6 +49,10 @@ export class WujiSampleView {
   private supportBadges:Group[]=[];
   private driveBadge=new Group();
   private driveArrow=new Group();
+  private floorMesh:Mesh;
+  private gridHelper:GridHelper;
+  private keyLight?:DirectionalLight;
+  private rimLight?:DirectionalLight;
   constructor(readonly host:HTMLElement) {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
     this.renderer.toneMapping=ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.25;
@@ -36,11 +60,11 @@ export class WujiSampleView {
     host.append(this.renderer.domElement);
     this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.target.copy(CENTER);this.controls.enablePan=false;this.controls.enableDamping=false;this.controls.minDistance=.25;this.controls.maxDistance=1.8;this.controls.maxPolarAngle=Math.PI*.9;
     this.scene.add(new AmbientLight('#e2ebec',.6),new HemisphereLight('#dfeeff','#1b201e',2));
-    for(const [color,intensity,position] of [['#fff3df',3,[.6,1,.7]],['#9dcde8',2,[-.6,.8,-.4]],['#ffffff',1,[0,.2,-.6]]] as const){const l=new DirectionalLight(color,intensity);l.position.set(position[0],position[1],position[2]);this.scene.add(l);}
+    for(const [idx,[color,intensity,position]] of ([['#fff3df',3,[.6,1,.7]],['#9dcde8',2,[-.6,.8,-.4]],['#ffffff',1,[0,.2,-.6]]] as const).entries()){const l=new DirectionalLight(color,intensity);l.position.set(position[0],position[1],position[2]);if(idx===0)this.keyLight=l;if(idx===1)this.rimLight=l;this.scene.add(l);}
     this.initContactIndicators();
     this.scene.add(this.cube.root,this.arms.left.root,this.arms.right.root,this.contactGroup);
-    const floor=new Mesh(new PlaneGeometry(4,4),new MeshStandardMaterial({color:'#10191d',metalness:.25,roughness:.65}));floor.rotation.x=-Math.PI/2;floor.position.y=.005;this.scene.add(floor);
-    const grid=new GridHelper(2,30,'#28393e','#18282e');grid.position.y=.006;this.scene.add(grid);
+    this.floorMesh=new Mesh(new PlaneGeometry(4,4),new MeshStandardMaterial({color:'#10191d',metalness:.25,roughness:.65}));this.floorMesh.rotation.x=-Math.PI/2;this.floorMesh.position.y=.005;this.scene.add(this.floorMesh);
+    this.gridHelper=new GridHelper(2,30,'#28393e','#18282e');this.gridHelper.position.y=.006;this.scene.add(this.gridHelper);
     this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(host);this.resize();this.reset('front');
   }
   private initContactIndicators() {
@@ -69,8 +93,8 @@ export class WujiSampleView {
     this.contactGroup.add(this.driveBadge);
   }
   async load() {
-    const gltf=await new GLTFLoader().loadAsync('/models/wuji-teaching/wuji-teaching-hands.glb');
-    this.model=gltf.scene;this.scene.add(this.model);
+    const baseScene=await preloadWujiHandsModel();
+    this.model=baseScene.clone(true);this.scene.add(this.model);
     for(const side of ['left','right'] as const){
       const root=this.model.getObjectByName(`${side}_wuji`);if(!root)throw new Error('早期机械手资源不完整');this.roots[side]=root;
       for(const definition of metadata.sides[side].joints){if(definition.type==='fixed')continue;const node=this.model.getObjectByName(definition.name);if(!node)throw new Error(`缺少原关节 ${definition.name}`);
@@ -150,6 +174,15 @@ export class WujiSampleView {
     this.model.updateMatrixWorld(true);
   }
   ghost(enabled:boolean){this.ghostEnabled=enabled;for(const m of this.materials){m.transparent=enabled;m.opacity=enabled?.25:1;m.depthWrite=!enabled;m.needsUpdate=true;}}
+  setHeroStage(enabled:boolean){
+    this.renderer.toneMappingExposure=enabled?1.38:1.25;
+    this.gridHelper.visible=!enabled;
+    const floorMat=this.floorMesh.material as MeshStandardMaterial;
+    floorMat.color.set(enabled?'#070c10':'#10191d');
+    floorMat.roughness=enabled?.48:.65;
+    if(this.keyLight)this.keyLight.intensity=enabled?3.6:3;
+    if(this.rimLight){this.rimLight.intensity=enabled?2.8:2;this.rimLight.color.set(enabled?'#74d8ff':'#9dcde8');}
+  }
   reset(view:'front'|'side'|'rear'|'wide'='front') {this.camera.position.set(...(view==='front'?[.08,.52,.45]:view==='side'?[-.42,.66,.12]:view==='rear'?[.04,.55,-.42]:[.9,.82,1.05]) as [number,number,number]);this.controls.target.copy(view==='wide'?new Vector3(0,.3,0):CENTER);this.controls.update();}
   private resize(){const {width,height}=this.host.getBoundingClientRect();if(!width||!height)return;this.camera.aspect=width/height;this.camera.updateProjectionMatrix();this.renderer.setSize(width,height,false);}
   render(){this.renderer.render(this.scene,this.camera);}

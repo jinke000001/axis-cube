@@ -11,14 +11,16 @@ import type{RestoreSource}from'../wuji-solve-v1/input';
 import type{CubeFocusMode}from'../scene/cube-model';
 export type StageLoopMode='off'|'group'|'step'|'all';
 export type StageFollowMode='off'|'step'|'group';
-interface TeachingStageProps extends BaseProps{personal:boolean;restore:RestoreSource|null;onView?:(view:'solver'|'side'|'back')=>void;loopMode?:StageLoopMode;followMode?:StageFollowMode;focusTarget?:boolean;autoCamera?:boolean;}
+export type StagePlaybackMode='teaching'|'competition';
+interface TeachingStageProps extends BaseProps{personal:boolean;restore:RestoreSource|null;onView?:(view:'solver'|'side'|'back')=>void;loopMode?:StageLoopMode;followMode?:StageFollowMode;focusTarget?:boolean;autoCamera?:boolean;playbackMode?:StagePlaybackMode;heroMode?:boolean;autoPlay?:boolean;}
 type Source=Pick<FormulaRecord,'id'|'steps'|'groups'|'initialState'>;
 class PaletteView extends WujiSampleView{}
 import type{FingerProgram}from'../scene/finger-program';
+import{compileCompetitionProgram}from'../scene/finger-cadence';
 import{WujiSampleView}from'../wuji-samples/view';
 import{isDemonstrationAvailable}from'./availability';
 import{createApprovedProgram,sourceBoundary}from'./program';
-interface Runtime extends DemonstratorHandle{select(f:FormulaRecord,personal:boolean,restore:RestoreSource|null):void;ghost(v:boolean):void;setFocusEnabled(enabled:boolean):void;setAutoCamera(v:boolean):void;dispose():void;setPlaybackOptions(speed:number,loopGroup:number|null,loopMode?:StageLoopMode,followMode?:StageFollowMode):void;}
+interface Runtime extends DemonstratorHandle{select(f:FormulaRecord,personal:boolean,restore:RestoreSource|null):void;ghost(v:boolean):void;setFocusEnabled(enabled:boolean):void;setAutoCamera(v:boolean):void;setPlaybackMode(mode:StagePlaybackMode):void;setHeroMode(hero:boolean,autoPlay:boolean):void;dispose():void;setPlaybackOptions(speed:number,loopGroup:number|null,loopMode?:StageLoopMode,followMode?:StageFollowMode):void;}
 const fingerNames=['','拇指','食指','中指','无名指','小指'];
 const phaseNames:Record<string,string>={TRANSFER:'换握',CONTACT:'接触',TURN:'转层',RELEASE:'释放',HOLD:'稳持',APPROACH:'接近',PREPARE:'准备'};
 const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function NewHandStage(props,ref){
@@ -29,8 +31,16 @@ const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function N
   const element=host.current;if(!element)return;
   let view:PaletteView;
   try{view=new PaletteView(element);view.renderer.domElement.style.width='100%';view.renderer.domElement.style.height='100%';}catch{const error='这台设备暂时无法显示三维画面。识别图与原表仍可查看。';setFailure(error);latest.current.onStatus({ready:false,playing:false,completed:0,active:0,phase:'三维不可用',finger:'',instruction:'',error});return;}
-  let selected:Source=latest.current.formula,selectedStage=latest.current.formula.case.stage,personal=false,empty=false,sourceKey="",program:FingerProgram|undefined,states:string[]=[],personalSubstages:ExplainableSubstage[]=[],focusEnabled=!!latest.current.focusTarget,time=0,playing=false,loaded=false,disposed=false,dirty=true,last=performance.now(),frameId=0,generation=0,renderCount=0,lastEmit=0,error='',viewName:'solver'|'side'|'back'='solver',fittedFront=false,fittedLeft=false,fittedForwardTop=false,fittedMiddleWhole=false,fittedMiddleTip=false,fittedRing=false,fittedLower=false,fittedBack:false|'upper'|'lower'=false;
-  let playbackSpeed=latest.current.speed,playbackLoop:number|null=null,playbackLoopMode:StageLoopMode='off',playbackFollowMode:StageFollowMode='off',autoCamera=!!latest.current.autoCamera,lastAutoStep=-1,loopCycles=0,lastDelta=0,stopTarget:number|null=null;
+  let selected:Source=latest.current.formula,selectedStage=latest.current.formula.case.stage,personal=false,empty=false,sourceKey="",baseProgram:FingerProgram|undefined,program:FingerProgram|undefined,states:string[]=[],personalSubstages:ExplainableSubstage[]=[],focusEnabled=!!latest.current.focusTarget,currentPlaybackMode:StagePlaybackMode=latest.current.playbackMode??'teaching',heroModeNow=!!latest.current.heroMode,autoPlayNow=!!latest.current.autoPlay,time=0,playing=false,loaded=false,disposed=false,dirty=true,last=performance.now(),frameId=0,generation=0,renderCount=0,lastEmit=0,error='',viewName:'solver'|'side'|'back'='solver',fittedFront=false,fittedLeft=false,fittedForwardTop=false,fittedMiddleWhole=false,fittedMiddleTip=false,fittedRing=false,fittedLower=false,fittedBack:false|'upper'|'lower'=false;
+  let playbackSpeed=latest.current.speed,playbackLoop:number|null=null,playbackLoopMode:StageLoopMode=latest.current.loopMode??'off',playbackFollowMode:StageFollowMode=latest.current.followMode??'off',autoCamera=!!latest.current.autoCamera,lastAutoStep=-1,loopCycles=0,lastDelta=0,stopTarget:number|null=null;
+  const competitionCache=new Map<string,FingerProgram>();
+  const resolveCompetitionProgram=(src:FingerProgram|undefined,key:string,own:boolean):FingerProgram|undefined=>{
+   if(!src)return undefined;
+   const cKey=`${own?'personal':'cfop'}:${key}`;
+   let comp=competitionCache.get(cKey);
+   if(!comp){comp=compileCompetitionProgram(src,{personal:own});competitionCache.set(cKey,comp);}
+   return comp;
+  };
   const cache=new Map<string,{key:string,time:number,view:'solver'|'side'|'back',camera:number[],target:number[],fov:number,loop:number|null}>();
   const available=()=>!empty&&(personal||isDemonstrationAvailable(selected.id));
   const canPlay=()=>loaded&&!!program&&!error&&available();
@@ -55,12 +65,13 @@ const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function N
    // Fit the hand/cube workspace only on a real resize or preset change.
    // User orbit/zoom and document scrolling keep their camera unchanged.
    const distance=view.camera.position.distanceTo(view.controls.target);
-   view.camera.fov=Math.max(34,2*Math.atan(.28/(2*distance*view.camera.aspect))*180/Math.PI);
+   const span=heroModeNow?(view.camera.aspect<.78?.275:.25):.28;
+   view.camera.fov=Math.max(heroModeNow?32:34,2*Math.atan(span/(2*distance*view.camera.aspect))*180/Math.PI);
    view.camera.updateProjectionMatrix();
   };
   const applyView=(name:'solver'|'side'|'back')=>{
    viewName=name;fittedFront=false;fittedLeft=false;fittedForwardTop=false;fittedMiddleWhole=false;fittedMiddleTip=false;fittedRing=false;fittedLower=false;fittedBack=false;view.camera.fov=36;view.camera.updateProjectionMatrix();view.reset(name==='solver'?'front':name==='back'?'rear':'side');
-   if(name==='solver'){view.camera.position.set(.145,.605,.36);view.controls.target.set(0,.355,0);view.controls.update();}
+   if(name==='solver'){if(heroModeNow){view.camera.position.set(.132,.56,.335);view.controls.target.set(0,.346,0);}else{view.camera.position.set(.145,.605,.36);view.controls.target.set(0,.355,0);}view.controls.update();}
    if(name==='back'){view.camera.position.set(.16,.49,-.34);view.controls.target.set(0,.355,0);view.controls.update();}
    if(name==='back'&&selected.steps.some(s=>s.move.kind==='slice'||s.move.face==='D')){view.camera.position.set(.16,.22,-.32);view.controls.target.set(0,.33,0);view.controls.update();}
    if(name==='back'&&program?.steps.some(s=>s.move.kind==='slice'&&s.move.notation==='M')){fittedMiddleWhole=true;view.camera.position.set(.10,.24,-.34);view.controls.target.set(0,.33,0);view.controls.update();}
@@ -99,12 +110,12 @@ const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function N
    if(f&&loaded&&program){const i=Math.min(f.index,program.steps.length);view.update(f,states[i],f.complete?undefined:program.steps[i].move);}
    else view.cube.update(selected.initialState,view.palette,new Quaternion(),undefined,0,view.focusMode);
    view.cube.root.visible=!empty;view.render();renderCount++;
-   element.dataset.mode=personal?'personal':'cfop';element.dataset.sourceKey=sourceKey;element.dataset.palette=JSON.stringify(view.palette);element.dataset.focusMode=view.focusMode;element.dataset.focusedStickers=JSON.stringify(view.cube.getFocusedStickerIndices());element.dataset.duration=String(program?.duration??0);element.dataset.time=String(time);element.dataset.speed=String(playbackSpeed);element.dataset.loopCycles=String(loopCycles);element.dataset.lastDelta=String(lastDelta);element.dataset.view=viewName;element.dataset.formula=selected.id;element.dataset.step=String(stepIdx);element.dataset.state=f?states[Math.min(f.index,states.length-1)]:selected.initialState;element.dataset.angle=String(f?.angle??0);element.dataset.phase=f?.stage??'CALIBRATING';element.dataset.playing=String(playing&&canPlay());element.dataset.availability=canPlay()?'available':available()?'loading':'calibrating';element.dataset.contexts='1';element.dataset.generation=String(generation);element.dataset.renderCount=String(renderCount);element.dataset.camera=JSON.stringify([...view.camera.matrixWorld.elements,...view.camera.projectionMatrix.elements]);
+   element.dataset.mode=personal?'personal':'cfop';element.dataset.playbackMode=currentPlaybackMode;element.dataset.heroMode=String(heroModeNow);element.dataset.sourceKey=sourceKey;element.dataset.palette=JSON.stringify(view.palette);element.dataset.focusMode=view.focusMode;element.dataset.focusedStickers=JSON.stringify(view.cube.getFocusedStickerIndices());element.dataset.duration=String(program?.duration??0);element.dataset.time=String(time);element.dataset.speed=String(currentPlaybackMode==='competition'?1:playbackSpeed);element.dataset.loopCycles=String(loopCycles);element.dataset.lastDelta=String(lastDelta);element.dataset.view=viewName;element.dataset.formula=selected.id;element.dataset.step=String(stepIdx);element.dataset.state=f?states[Math.min(f.index,states.length-1)]:selected.initialState;element.dataset.angle=String(f?.angle??0);element.dataset.phase=f?.stage??'CALIBRATING';element.dataset.playing=String(playing&&canPlay());element.dataset.availability=canPlay()?'available':available()?'loading':'calibrating';element.dataset.contexts='1';element.dataset.generation=String(generation);element.dataset.renderCount=String(renderCount);element.dataset.camera=JSON.stringify([...view.camera.matrixWorld.elements,...view.camera.projectionMatrix.elements]);
    if(f)element.dataset.pose=JSON.stringify(['left','right'].map(s=>{const p=f[s as 'left'|'right'];return[p.position.toArray(),p.quaternion.toArray(),p.joints];}));else delete element.dataset.pose;
    dirty=false;
   };
   const checkAutoCamera=()=>{
-   if(!autoCamera||!program||!selected.steps.length)return;
+   if(!autoCamera||currentPlaybackMode==='competition'||heroModeNow||!program||!selected.steps.length)return;
    const f=currentFrame();if(!f||f.complete)return;
    const step=Math.min(f.index,selected.steps.length-1);
    if(step===lastAutoStep)return;
@@ -119,6 +130,7 @@ const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function N
   };
   const activeLoopRange=()=>{
    if(!program)return undefined;
+   if(heroModeNow&&program.duration>0)return{start:0,end:program.duration};
    if(playbackLoop!==null){
     const g=selected.groups.find(g=>g.index===playbackLoop);
     if(g&&g.end>g.start)return{start:sourceBoundary(program,g.start),end:sourceBoundary(program,g.end)};
@@ -132,7 +144,7 @@ const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function N
    return undefined;
   };
   const computeStopTarget=()=>{
-   if(!program||!selected.steps.length||activeLoopRange())return null;
+   if(!program||!selected.steps.length||activeLoopRange()||currentPlaybackMode==='competition'||heroModeNow)return null;
    const f=currentFrame(),idx=Math.min(f?.index??0,selected.steps.length-1);
    if(playbackFollowMode==='step'){
     return sourceBoundary(program,idx+1);
@@ -148,7 +160,8 @@ const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function N
    const delta=Math.max(0,(now-last)/1000);last=now;lastDelta=delta;
    if(!playing||!program||!canPlay())return;
    const loopRange=activeLoopRange();
-   const next=advancePlayback(time,delta,playbackSpeed,program.duration,loopRange,loopRange?null:stopTarget);
+   const effectiveSpeed=currentPlaybackMode==='competition'?1:playbackSpeed;
+   const next=advancePlayback(time,delta,effectiveSpeed,program.duration,loopRange,loopRange?null:stopTarget);
    time=next.time;playing=next.playing;if(!playing)stopTarget=null;loopCycles+=next.cycles;dirty=true;checkAutoCamera();emit(!playing||next.cycles>0);
   };
   function animate(now:number){
@@ -169,11 +182,14 @@ const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function N
     const key=own?(restore?.key??'empty'):f.id;if(sourceKey===key&&personal===own)return;
     if(sourceKey)cache.set(personal?'personal':'cfop',{key:sourceKey,time,view:viewName,camera:view.camera.position.toArray(),target:view.controls.target.toArray(),fov:view.camera.fov,loop:playbackLoop});
     generation++;personal=own;empty=own&&!restore;sourceKey=key;selected=own&&restore?restore:f;selectedStage=f.case.stage;view.palette=own&&restore?restore.palette:DEFAULT_PALETTE;
-    view.cube.root.visible=false;time=0;playing=false;stopTarget=null;lastAutoStep=-1;playbackLoop=null;loopCycles=0;last=performance.now();program=undefined;states=[];personalSubstages=[];error='';handsVisible(false);dirty=true;
-    try{if(own&&restore){program=restore.program;states=[...restore.states];personalSubstages=buildExplainableSubstages(restore.states,restore.steps.map(s=>s.move),restore.session.phases,restore.palette);}else if(!own&&isDemonstrationAvailable(f.id)){program=createApprovedProgram(f.id);if(program.steps.length!==f.steps.length||program.steps.some((s,i)=>JSON.stringify(s.move)!==JSON.stringify(f.steps[i].move)))throw new Error('原表步骤与动作不一致');states=snapshots(f.initialState,f.steps.map(s=>s.move));}}
-    catch{program=undefined;error='动作资料未能加载，已停止机械播放；输入资料保留。';}
-    const saved=cache.get(own?'personal':'cfop');applyView(own?'solver':openingView(f));
-    if(saved?.key===key){time=saved.time;playbackLoop=null;applyView(saved.view);view.camera.position.fromArray(saved.camera);view.controls.target.fromArray(saved.target);view.camera.fov=saved.fov;view.camera.updateProjectionMatrix();view.controls.update();}
+    view.cube.root.visible=false;time=0;playing=false;stopTarget=null;lastAutoStep=-1;playbackLoop=null;loopCycles=0;last=performance.now();baseProgram=undefined;program=undefined;states=[];personalSubstages=[];error='';handsVisible(false);dirty=true;
+    try{if(own&&restore){baseProgram=restore.program;states=[...restore.states];personalSubstages=buildExplainableSubstages(restore.states,restore.steps.map(s=>s.move),restore.session.phases,restore.palette);}else if(!own&&isDemonstrationAvailable(f.id)){baseProgram=createApprovedProgram(f.id);if(baseProgram.steps.length!==f.steps.length||baseProgram.steps.some((s,i)=>JSON.stringify(s.move)!==JSON.stringify(f.steps[i].move)))throw new Error('原表步骤与动作不一致');states=snapshots(f.initialState,f.steps.map(s=>s.move));}
+     program=currentPlaybackMode==='competition'?resolveCompetitionProgram(baseProgram,key,own):baseProgram;
+    }
+    catch{baseProgram=undefined;program=undefined;error='动作资料未能加载，已停止机械播放；输入资料保留。';}
+    const saved=cache.get(own?'personal':'cfop');applyView(own||heroModeNow?'solver':openingView(f));
+    if(!heroModeNow&&saved?.key===key){time=saved.time;playbackLoop=null;applyView(saved.view);view.camera.position.fromArray(saved.camera);view.controls.target.fromArray(saved.target);view.camera.fov=saved.fov;view.camera.updateProjectionMatrix();view.controls.update();}
+    if(autoPlayNow&&canPlay()){playing=true;last=performance.now();}
     wake();emit(true);
    },
    play(){if(!canPlay()||!program)return;const loopRange=activeLoopRange();if(loopRange&&(time<loopRange.start||time>=loopRange.end))time=loopRange.start;else if(time>=program.duration)time=0;stopTarget=computeStopTarget();playing=true;last=performance.now();checkAutoCamera();wake();emit(true);},
@@ -181,18 +197,58 @@ const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function N
    seek(i){if(!canPlay()||!program)return;playing=false;stopTarget=null;time=sourceBoundary(program,i);lastAutoStep=-1;checkAutoCamera();dirty=true;wake();emit(true);},
    seekTime(t){if(!canPlay()||!program)return;playing=false;stopTarget=null;time=Math.max(0,Math.min(program.duration,t));dirty=true;wake();emit(true);},
    setPlaybackOptions(speed,loopGroup,loopMode='off',followMode='off'){advanceTo(performance.now());playbackSpeed=speed;playbackLoop=loopGroup;playbackLoopMode=loopMode;playbackFollowMode=followMode;stopTarget=playing?computeStopTarget():null;dirty=true;wake();emit(true);},
+   setPlaybackMode(mode){
+    if(mode===currentPlaybackMode)return;
+    advanceTo(performance.now());
+    const oldDur=program?.duration??0,ratio=oldDur>0?Math.min(1,Math.max(0,time/oldDur)):0;
+    currentPlaybackMode=mode;
+    program=mode==='competition'?resolveCompetitionProgram(baseProgram,sourceKey,personal):baseProgram;
+    time=program?ratio*program.duration:0;
+    if(mode==='competition')stopTarget=null;
+    dirty=true;wake();emit(true);
+   },
+   setHeroMode(hero,autoPlay){
+    const changed=hero!==heroModeNow;
+    heroModeNow=hero;autoPlayNow=autoPlay;
+    view.setHeroStage(hero);
+    if(changed){
+     if(!hero){playing=false;time=0;stopTarget=null;}
+     applyView(hero?'solver':personal?'solver':openingView(latest.current.formula));
+    }
+    if(autoPlay&&canPlay()&&!playing){playing=true;last=performance.now();}
+    dirty=true;wake();emit(true);
+   },
    setView:applyView,resetView(){applyView(viewName);},ghost(v){if(loaded)view.ghost(v);dirty=true;wake();},
    setFocusEnabled(v){focusEnabled=v;dirty=true;wake();},
    setAutoCamera(v){autoCamera=v;lastAutoStep=-1;if(v)checkAutoCamera();},
    dispose(){disposed=true;cancelAnimationFrame(frameId);frameId=0;resize.disconnect();view.controls.removeEventListener('change',change);document.removeEventListener('visibilitychange',hidden);window.removeEventListener('axis:app-pause',pause);view.renderer.domElement.removeEventListener('webglcontextlost',contextLost);view.dispose();view.renderer.forceContextLoss();view.renderer.domElement.remove();},
   };
+  view.setHeroStage(heroModeNow);
   runtime.current=controller;controller.select(latest.current.formula,latest.current.personal,latest.current.restore);
-  void view.load().then(()=>{if(disposed){view.dispose();return;}loaded=true;view.ghost(latest.current.ghostHands);dirty=true;wake();emit(true);}).catch(()=>{if(!disposed){error='早期机械手资源未能载入，请重新加载。';pause();}});
+  void view.load().then(()=>{if(disposed){view.dispose();return;}loaded=true;view.ghost(latest.current.ghostHands);if(autoPlayNow&&canPlay()){playing=true;last=performance.now();}dirty=true;wake();emit(true);}).catch(()=>{if(!disposed){error='早期机械手资源未能载入，请重新加载。';pause();}});
   wake();return()=>{runtime.current=null;controller.dispose();};
  },[]);
- useLayoutEffect(()=>{runtime.current?.select(props.formula,props.personal,props.restore);},[props.formula,props.personal,props.restore]);useLayoutEffect(()=>{runtime.current?.setPlaybackOptions(props.speed,props.loopGroup,props.loopMode,props.followMode);},[props.speed,props.loopGroup,props.loopMode,props.followMode]);useEffect(()=>{runtime.current?.ghost(props.ghostHands);},[props.ghostHands]);
+ useLayoutEffect(()=>{runtime.current?.select(props.formula,props.personal,props.restore);},[props.formula,props.personal,props.restore]);
+ useLayoutEffect(()=>{runtime.current?.setPlaybackOptions(props.speed,props.loopGroup,props.loopMode,props.followMode);},[props.speed,props.loopGroup,props.loopMode,props.followMode]);
+ useLayoutEffect(()=>{runtime.current?.setPlaybackMode(props.playbackMode??'teaching');},[props.playbackMode]);
+ useLayoutEffect(()=>{runtime.current?.setHeroMode(!!props.heroMode,!!props.autoPlay);},[props.heroMode,props.autoPlay]);
+ useEffect(()=>{runtime.current?.ghost(props.ghostHands);},[props.ghostHands]);
  useEffect(()=>{runtime.current?.setFocusEnabled(!!props.focusTarget);},[props.focusTarget]);
  useEffect(()=>{runtime.current?.setAutoCamera(!!props.autoCamera);},[props.autoCamera]);
- return<div ref={host} className="cfop-teaching-stage" style={{position:'absolute',inset:0,overflow:'hidden'}}>{!ready&&!failure&&(props.personal?!!props.restore:isDemonstrationAvailable(props.formula.id))&&<div role="status" className="cfop-stage-message" style={{position:'absolute',inset:0,display:'grid',placeItems:'center',pointerEvents:'none',color:'#b9ccd7'}}>正在准备早期机械手…</div>}</div>;
+ return(
+  <div ref={host} className="cfop-teaching-stage" style={{position:'absolute',inset:0,overflow:'hidden'}}>
+   {!ready&&!failure&&(props.personal?!!props.restore:isDemonstrationAvailable(props.formula.id))&&(
+    <div role="status" className="cfop-stage-message cfop-stage-preload" style={{position:'absolute',inset:0,display:'grid',placeItems:'center',pointerEvents:'none',color:'#b9ccd7'}}>
+     <div className="cfop-preload-card">
+      <div className="cfop-preload-emblem" aria-hidden="true">
+       <span className="cfop-preload-ring"/>
+       <span className="cfop-preload-cube"/>
+      </div>
+      <span>正在载入白色灵巧手与三维舞台…</span>
+     </div>
+    </div>
+   )}
+  </div>
+ );
 });
 export default TeachingStage;
