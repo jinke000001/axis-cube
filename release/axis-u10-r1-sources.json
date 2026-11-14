@@ -1,6 +1,6 @@
 {
   "version": "axis-u10-r1",
-  "artifactIdentity": "9133c64b671802cb652a72830ce062af29034ca05a6bcf09be4b1e72a2bbba18",
+  "artifactIdentity": "8d726fca1012eda4a77267442a5c2dcbe77bc0ed3ffdc91f513f9bf0f622dabe",
   "sources": {
     "c114-r1": "2f9fcae3944982fa30eb6c03ddc05f924a7be68a60ecc0bf0b31dcb969dadc5e",
     "exhibition-u8-r1": "28efa5658973066992183e9812742d733213b5ef05c01006f193576f6a739849"
@@ -128,7 +128,7 @@
     "src/platform/runtime.ts": "6dd025d4fbdd86427b6992b488984a6c76921dfaed89a7643e6f3f2c5e2e2729",
     "src/scene/arm.ts": "44147417e92b355423a3bd30c00e421866104737844d1f1b2fc3457586337a51",
     "src/scene/cube-model.ts": "01ee7395819f9941ee14f2b609457f42b44a22ddc87c80bd4aebf01bf4ec7867",
-    "src/scene/finger-cadence.ts": "3b90bfdd98e97091b98bb4ae21fbe84cd7ebf94a5bc8be307836951c0c144e4d",
+    "src/scene/finger-cadence.ts": "7e914173db2fb7bff9588ff3be7b06bfcc67c9d8ae040b1bba1f7b19991d68b9",
     "src/scene/finger-contact.ts": "817dae48e818140028209eb3970dcad7fe3feed110458f4879ba3590188ccd36",
     "src/scene/finger-data.ts": "26257ddd75519c11296675858304fbebfacf4b0ba5e6eab6b84df8fa90ae7e02",
     "src/scene/finger-library.json": "fd963334f7b644514571157c511f870d082b93c20a600fc48eeb2513fa6db720",

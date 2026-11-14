@@ -5,6 +5,7 @@ import { retainJoinedGrip } from "./finger-program-assembly";
 const ARC_DIVISIONS = 128;
 const RAMP = 0.15;
 const TURN_FLOOR = 2.05 / 60;
+const VISIBLE_FLOOR = 3 / 60;
 const OTHER_FLOOR = 1e-6;
 
 interface Arc {
@@ -69,6 +70,7 @@ function sourceProgress(arc: Arc, time: number) {
 
 export interface RetimeOptions {
   weights?: readonly number[];
+  lower?: readonly number[];
 }
 
 /**
@@ -85,9 +87,15 @@ export function retimeFingerProgram(
   if (!program.segments.length) return program;
   if (!Number.isFinite(program.duration) || program.duration <= 0)
     throw new Error("动作时长必须是有限的正数。");
-  const lower = program.segments.map((segment) =>
-    segment.stage === "TURN" ? TURN_FLOOR : OTHER_FLOOR,
-  );
+  const lower = options?.lower
+    ? options.lower.map((value, i) =>
+        program.segments[i].stage === "TURN"
+          ? Math.max(TURN_FLOOR, value)
+          : Math.max(OTHER_FLOOR, value),
+      )
+    : program.segments.map((segment) =>
+        segment.stage === "TURN" ? TURN_FLOOR : OTHER_FLOOR,
+      );
   if (lower.reduce((sum, value) => sum + value, 0) > program.duration)
     throw new Error("当前时长无法容纳每次转层的最低显示时间，请延长演示时长。");
 
@@ -153,40 +161,145 @@ export function retimeFingerProgram(
   };
 }
 
-function hasThreeSupportContacts(segment: FingerSegment): boolean {
-  const startContacts = segment.sample(0).contacts ?? [];
-  const endContacts = segment.sample(1).contacts ?? [];
-  const countSupports = (cs: typeof startContacts) =>
-    cs.filter((c) => c.role === "support").length;
-  return countSupports(startContacts) >= 3 && countSupports(endContacts) >= 3;
+function resolveSubSegment(
+  group: readonly FingerSegment[],
+  progress: number,
+): { segment: FingerSegment; localProgress: number } {
+  const clamped = Math.max(0, Math.min(1, progress));
+  if (group.length === 1) {
+    return { segment: group[0], localProgress: clamped };
+  }
+  const weights = group.map((s) => Math.max(s.duration, 1e-6));
+  const total = weights.reduce((a, b) => a + b, 0);
+  const target = clamped * total;
+  let acc = 0;
+  for (let i = 0; i < group.length; i++) {
+    const nextAcc = acc + weights[i];
+    if (target <= nextAcc || i === group.length - 1) {
+      const localProgress =
+        weights[i] > 0
+          ? Math.max(0, Math.min(1, (target - acc) / weights[i]))
+          : 0;
+      return { segment: group[i], localProgress };
+    }
+    acc = nextAcc;
+  }
+  return { segment: group.at(-1)!, localProgress: 1 };
 }
 
-function canOverlapReleaseApproach(
-  segments: readonly FingerSegment[],
-  index: number,
-  program: FingerProgram,
-): boolean {
-  const seg = segments[index];
-  const move = program.steps[seg.index]?.move;
-  if (move?.kind === "rotation" || move?.kind === "slice") return false;
-  if (!hasThreeSupportContacts(seg)) return false;
-  if (seg.stage === "RELEASE") {
-    const next = segments[index + 1];
-    if (!next) return false;
-    if (
-      (next.stage === "PREPARE" || next.stage === "CONTACT" || next.stage === "TRANSFER") &&
-      hasThreeSupportContacts(next)
-    ) {
-      return true;
-    }
-  }
-  if (seg.stage === "PREPARE" || seg.stage === "CONTACT") {
-    const prev = segments[index - 1];
-    if (prev && prev.stage === "RELEASE" && hasThreeSupportContacts(prev)) {
-      return true;
-    }
+function segmentChangesPose(segment: FingerSegment): boolean {
+  const start = segment.sample(0);
+  for (const p of [0.25, 0.5, 0.75, 1]) {
+    const pose = segment.sample(p);
+    const distance = Math.max(
+      handDistance(start.left, pose.left),
+      handDistance(start.right, pose.right),
+      0.045 * Math.abs(pose.angle - start.angle),
+    );
+    if (distance > 1e-5) return true;
   }
   return false;
+}
+
+function prepareCompetitionProgram(program: FingerProgram): FingerProgram {
+  const joined = retainJoinedGrip(
+    program.steps.map((s) => s.move),
+    program.segments,
+  );
+  const allGroups: FingerSegment[][] = [];
+  for (let stepIndex = 0; stepIndex < program.steps.length; stepIndex++) {
+    const stepSegments = joined.segments.filter((s) => s.index === stepIndex);
+    const activeSegments = stepSegments.filter(
+      (s) => s.stage === "TURN" || segmentChangesPose(s),
+    );
+    const kept =
+      activeSegments.length > 0 ? activeSegments : [stepSegments[0]];
+    for (const seg of kept) {
+      const prevGroup = allGroups.at(-1);
+      if (
+        prevGroup &&
+        prevGroup[0].index === stepIndex &&
+        seg.stage !== "TURN" &&
+        seg.stage !== "HOLD" &&
+        prevGroup[0].stage === seg.stage
+      ) {
+        prevGroup.push(seg);
+      } else {
+        allGroups.push([seg]);
+      }
+    }
+  }
+
+  let totalDuration = 0;
+  const cleanedSegments: FingerSegment[] = allGroups.map((group) => {
+    const first = group[0];
+    const groupDuration = group.reduce(
+      (sum, s) => sum + Math.max(s.duration, 1e-6),
+      0,
+    );
+    const seg: FingerSegment = {
+      ...first,
+      start: totalDuration,
+      duration: groupDuration,
+      sample: (p: number) => {
+        const { segment, localProgress } = resolveSubSegment(group, p);
+        return segment.sample(localProgress);
+      },
+    };
+    totalDuration += groupDuration;
+    return seg;
+  });
+
+  const starts = new Map<number, number>();
+  for (const segment of cleanedSegments) {
+    if (!starts.has(segment.index)) starts.set(segment.index, segment.start);
+  }
+  const steps = program.steps.map((step, i) => {
+    const start = starts.get(i);
+    const end = starts.get(i + 1) ?? totalDuration;
+    if (start === undefined || end < start) {
+      throw new Error("动作片段与步骤顺序不一致，无法重排时间。");
+    }
+    return { ...step, start, duration: end - start };
+  });
+
+  return {
+    ...program,
+    duration: totalDuration,
+    steps,
+    segments: cleanedSegments,
+    sample: (at: number) => {
+      if (at >= totalDuration) return program.sample(program.duration);
+      const current = Math.max(0, at);
+      let lo = 0,
+        hi = cleanedSegments.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (cleanedSegments[mid].start <= current) lo = mid;
+        else hi = mid - 1;
+      }
+      const seg = cleanedSegments[lo];
+      const group = allGroups[lo];
+      const p =
+        seg.duration > 0
+          ? Math.max(0, Math.min(1, (current - seg.start) / seg.duration))
+          : 0;
+      const { segment: original, localProgress } = resolveSubSegment(group, p);
+      const end = original.start + original.duration;
+      const epsilon = Math.min(
+        original.duration / 4,
+        Number.EPSILON * Math.max(1, end) * 16,
+      );
+      const originalTime = Math.max(
+        original.start + epsilon,
+        Math.min(
+          end - epsilon,
+          original.start + original.duration * localProgress,
+        ),
+      );
+      return program.sample(originalTime);
+    },
+  };
 }
 
 export interface CompetitionProgramOptions {
@@ -197,61 +310,71 @@ export interface CompetitionProgramOptions {
 /**
  * Retime an already compiled FingerProgram into competition (speed) cadence:
  * - Preserves all poses, contact points, and move order via retimeFingerProgram.
- * - Targets ~5s (RACE_DURATION) for a full personal solve (~10-12 moves/s),
- *   relaxing slightly if needed so every TURN keeps >= 2.05/60s.
- * - Allocates most of the time budget to TURN segments while compressing
- *   PREPARE, CONTACT, RELEASE, TRANSFER, and HOLD, with extra compression
- *   where release/approach boundaries safely maintain >= 3 support contacts.
+ * - Weights TURN segments by quarter turns (same time per 90° for finger and
+ *   wrist turns, ~1.6x for 180° turns) with a 2.05/60s floor.
+ * - Gives every visible PREPARE/CONTACT/RELEASE/TRANSFER/REGRIP segment at
+ *   least 3/60s while removing redundant zero-motion/non-retained segments.
+ * - Targets ~5s (RACE_DURATION) for a full personal solve, relaxing when
+ *   needed so all segment floors and rhythm ratios are respected.
  */
 export function compileCompetitionProgram(
   program: FingerProgram,
   options: CompetitionProgramOptions = {},
 ): FingerProgram {
   if (!program.segments.length || !program.steps.length) return program;
-  const turnCount = program.segments.filter((s) => s.stage === "TURN").length;
-  const isPersonal = options.personal ?? program.steps.length >= 25;
-  const minTurnFloorTotal = turnCount * TURN_FLOOR;
+  const cleaned = prepareCompetitionProgram(program);
+  const isPersonal = options.personal ?? cleaned.steps.length >= 20;
+  const baseQuarterTurn = 0.092;
+  const singleTransferBudget = 0.072;
+
+  const turnCounts = new Map<number, number>();
+  const nonTurnCounts = new Map<number, number>();
+  for (const seg of cleaned.segments) {
+    if (seg.stage === "TURN") {
+      turnCounts.set(seg.index, (turnCounts.get(seg.index) ?? 0) + 1);
+    } else if (seg.stage !== "HOLD") {
+      nonTurnCounts.set(seg.index, (nonTurnCounts.get(seg.index) ?? 0) + 1);
+    }
+  }
+
+  const lower = cleaned.segments.map((seg) => {
+    if (seg.stage === "TURN") return TURN_FLOOR;
+    if (seg.stage === "HOLD") return OTHER_FLOOR;
+    return VISIBLE_FLOOR;
+  });
+
+  const weights = cleaned.segments.map((seg) => {
+    if (seg.stage === "TURN") {
+      const move = cleaned.steps[seg.index]?.move;
+      const multiple = move?.turns === 2 ? 1.6 : 1.0;
+      const stepTurns = Math.max(1, turnCounts.get(seg.index) ?? 1);
+      return Math.max(TURN_FLOOR, (baseQuarterTurn * multiple) / stepTurns);
+    }
+    if (seg.stage === "HOLD") {
+      return OTHER_FLOOR;
+    }
+    const stepNonTurns = nonTurnCounts.get(seg.index) ?? 1;
+    if (stepNonTurns === 1) {
+      return singleTransferBudget;
+    }
+    return VISIBLE_FLOOR;
+  });
+
+  const minFloorSum = lower.reduce((sum, v) => sum + v, 0);
+  const idealTotal = weights.reduce(
+    (sum, w, i) => sum + Math.max(lower[i], w),
+    0,
+  );
   const rawTarget =
     options.targetDuration ??
     (isPersonal
-      ? Math.max(RACE_DURATION, program.steps.length / 11.2)
-      : Math.max(0.58, program.steps.length / 10.5 + 0.1));
-  const minSafeDuration = isPersonal
-    ? minTurnFloorTotal * 1.38
-    : minTurnFloorTotal * 1.55;
+      ? Math.max(RACE_DURATION, idealTotal)
+      : Math.max(0.45, idealTotal));
   const targetDuration =
-    Math.round(Math.max(rawTarget, minSafeDuration) * 100) / 100;
-
-  const joined = retainJoinedGrip(
-    program.steps.map((s) => s.move),
-    program.segments,
-  );
-  const retainedSet = new Set(joined.segments);
-
-  const arcs = program.segments.map(measureArc);
-  const weights = program.segments.map((segment, index) => {
-    if (!retainedSet.has(segment)) {
-      return 1e-5;
-    }
-    const arcLen = Math.max(arcs[index].length, 1e-4);
-    if (segment.stage === "TURN") {
-      return Math.max(arcLen, 0.085) * 4.8;
-    }
-    if (segment.stage === "HOLD") {
-      return Math.max(arcLen, 0.005) * 0.04;
-    }
-    if (canOverlapReleaseApproach(program.segments, index, program)) {
-      return arcLen * 0.16;
-    }
-    if (segment.stage === "RELEASE" || segment.stage === "PREPARE" || segment.stage === "CONTACT") {
-      return arcLen * 0.25;
-    }
-    // TRANSFER / regrip
-    return arcLen * 0.3;
-  });
+    Math.ceil(Math.max(rawTarget, minFloorSum) * 100) / 100;
 
   return retimeFingerProgram(
-    { ...program, duration: targetDuration },
-    { weights },
+    { ...cleaned, duration: targetDuration },
+    { weights, lower },
   );
 }
