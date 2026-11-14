@@ -4,7 +4,8 @@ import path from "node:path";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { webkit } = require("../../../03-宣传影片/node_modules/playwright");
+const playwrightModulePath = process.env.PLAYWRIGHT_MODULE_PATH || "playwright";
+const { webkit } = require(playwrightModulePath);
 
 const MIME = {
   ".html": "text/html; charset=utf-8",

@@ -1,4 +1,4 @@
-import{build}from'vite';import{cpSync,readFileSync,writeFileSync,mkdirSync,readdirSync,statSync,existsSync,rmSync}from'node:fs';import{resolve,dirname}from'node:path';import{createHash}from'node:crypto';import{execFileSync}from'node:child_process';
+import{build}from'vite';import{cpSync,readFileSync,writeFileSync,mkdirSync,readdirSync,statSync,existsSync,rmSync}from'node:fs';import{resolve,dirname,relative}from'node:path';import{createHash}from'node:crypto';import{execFileSync}from'node:child_process';
 const argv = process.argv.slice(2);
 const arg = (name, fallback) => argv.includes(name) ? argv[argv.indexOf(name) + 1] : fallback;
 const version = arg('--version', 'axis-u8-r1');
@@ -38,10 +38,61 @@ if (existsSync(manifest) && !(u10 && updateLock)) {
   process.exit(0);
 }
 if(existsSync(out))throw Error('Output already exists without final manifest; use a new output directory');
+function discoverBuildInputs(entryFiles) {
+  const rootDir = resolve('.');
+  const visited = new Set();
+  const queue = entryFiles.filter((p) => existsSync(p));
+  const exts = ['', '.ts', '.tsx', '.js', '.json', '.css'];
+  while (queue.length > 0) {
+    const rel = queue.pop();
+    if (!rel || visited.has(rel) || !existsSync(rel)) continue;
+    visited.add(rel);
+    if (!/\.(?:ts|tsx|js|mjs)$/.test(rel)) continue;
+    const text = readFileSync(rel, 'utf8');
+    const importRe = /(?:from\s*|import\s*\(\s*|import\s+)(['"])(\.[^'"]+)\1/g;
+    let match;
+    while ((match = importRe.exec(text)) !== null) {
+      const spec = match[2];
+      const base = resolve(dirname(rel), spec);
+      for (const ext of exts) {
+        const candidate = base + ext;
+        if (existsSync(candidate) && statSync(candidate).isFile()) {
+          const candRel = relative(rootDir, candidate).replace(/\\/g, '/');
+          if (!visited.has(candRel) && !candRel.includes('.test.')) {
+            queue.push(candRel);
+          }
+          break;
+        }
+      }
+    }
+  }
+  return [...visited];
+}
+
 if (u10 && updateLock) {
+  const candidatePaths = new Set(Object.keys(sourceLock.files));
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--add' && argv[i + 1]) candidatePaths.add(argv[++i]);
+  }
+  if (existsSync('art/wuji-teaching/compact')) {
+    for (const name of readdirSync('art/wuji-teaching/compact')) {
+      if (!name.startsWith('._') && name.endsWith('.json')) {
+        candidatePaths.add('art/wuji-teaching/compact/' + name);
+      }
+    }
+  }
+  for (const discovered of discoverBuildInputs([
+    ...candidatePaths,
+    'src/wuji-exhibition-u9-r1/main.tsx',
+    'src/wuji-exhibition-u8-r1/main.tsx',
+    'src/wuji-solve-v1/solver.worker.ts',
+    'src/core/vision.worker.ts',
+  ])) {
+    candidatePaths.add(discovered);
+  }
   const updatedFiles = {};
-  for (const p of Object.keys(sourceLock.files)) {
-    if (existsSync(p)) updatedFiles[p] = sha(readFileSync(p));
+  for (const p of [...candidatePaths].sort()) {
+    if (existsSync(p) && statSync(p).isFile()) updatedFiles[p] = sha(readFileSync(p));
   }
   sourceLock.version = version;
   sourceLock.files = updatedFiles;

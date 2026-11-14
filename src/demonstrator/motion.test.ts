@@ -74,8 +74,8 @@ describe('source-step mechanical timeline',()=> {
     }
     const wide=compileTeachingMotion(FORMULAS.find(x=>x.id==='gan-pll-16')!);
     expect(wide.steps[1].move.kind).toBe('wide');
-    expect(wide.boundaries[2].left.tips.middle.resting).toBe(true);
-    expect(wide.boundaries.slice(2).every(pose=>pose.left.tips.middle.resting)).toBe(true);
+    expect(wide.idleParking?.some(path=>path.sourceStep===1&&path.hand==='left'&&path.finger==='middle')).toBe(true);
+    expect(wide.boundaries.slice(2).every(pose=>pose.left.tips.middle.resting===false)).toBe(true);
   });
   it('opens the first U2 quarter as well as the relay without changing source finger choices',()=> {
     for(const [id,sourceIndex] of [['gan-f2l-01',6],['gan-oll-01',7]] as const) {

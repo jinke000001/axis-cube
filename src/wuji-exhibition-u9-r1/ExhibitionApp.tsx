@@ -222,7 +222,7 @@ export default function ExhibitionApp() {
       item.stage === filter &&
       (categoryFilter === "全部" ||
         (categoryFilter === "★ 收藏"
-          ? !!learningProgress[item.id]
+          ? learningProgress[item.id] === "favorite"
           : item.category === categoryFilter)) &&
       (!query.trim() ||
         `${item.stage} ${String(item.sourceNumber).padStart(2, "0")} ${item.sourceNumber} ${item.name} ${item.category} ${item.algorithm} ${item.recognition}`
