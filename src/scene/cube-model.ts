@@ -2,7 +2,16 @@ import { Color, Group, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from "t
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { COLORS, NORMALS, SLOTS, moveAffects, type Face, type Palette, type Move } from "../core/cube";
 import { CENTER, CUBE_SIZE } from "./motion";
-export type CubeFocusMode = "off" | "f2l" | "oll" | "pll";
+export type CubeFocusMode =
+  | "off"
+  | "cross"
+  | "f2l"
+  | "f2l-fr"
+  | "f2l-fl"
+  | "f2l-br"
+  | "f2l-bl"
+  | "oll"
+  | "pll";
 export class CubeModel {
   root = new Group();
   private cubies: { group: Group; coord: Vector3; stickers: { mesh: Mesh; index: number }[] }[] = [];
@@ -120,15 +129,42 @@ export class CubeModel {
           mesh.material =
             this.materials[palette[state[index] as Face]] ?? this.unknown;
       } else {
+        const isPersonalFrame =
+          state[4] === "U" &&
+          state[13] === "R" &&
+          state[22] === "F" &&
+          state[31] === "D" &&
+          state[40] === "L" &&
+          state[49] === "B";
+        const topColor: Face = isPersonalFrame ? "U" : "D";
+        const bottomColor: Face = isPersonalFrame ? "D" : "U";
+        const frontColor: Face = isPersonalFrame ? "F" : "B";
+        const backColor: Face = isPersonalFrame ? "B" : "F";
+        const rightColor: Face = "R";
+        const leftColor: Face = "L";
+        const f2lSides: readonly [Face, Face] =
+          focusMode === "f2l-fl"
+            ? [frontColor, leftColor]
+            : focusMode === "f2l-br"
+              ? [backColor, rightColor]
+              : focusMode === "f2l-bl"
+                ? [backColor, leftColor]
+                : [frontColor, rightColor];
+
         for (const cubie of this.cubies) {
           const faces = cubie.stickers.map((s) => state[s.index] as Face);
           const isCenter = cubie.stickers.length === 1;
+          const isCrossTarget =
+            (isCenter && faces[0] === bottomColor) ||
+            (faces.length === 2 && faces.includes(bottomColor));
           const isF2LPair =
             (faces.length === 3 &&
-              faces.includes("U") &&
-              faces.includes("F") &&
-              faces.includes("R")) ||
-            (faces.length === 2 && faces.includes("F") && faces.includes("R"));
+              faces.includes(bottomColor) &&
+              faces.includes(f2lSides[0]) &&
+              faces.includes(f2lSides[1])) ||
+            (faces.length === 2 &&
+              faces.includes(f2lSides[0]) &&
+              faces.includes(f2lSides[1]));
           for (const { mesh, index } of cubie.stickers) {
             const logical = state[index] as Face;
             const mapped = palette[logical];
@@ -136,16 +172,28 @@ export class CubeModel {
               mesh.material = this.unknown;
               continue;
             }
-            if (focusMode === "f2l") {
+            if (focusMode === "cross") {
+              mesh.material = isCrossTarget
+                ? this.focusedMaterials[mapped]
+                : !isCenter
+                  ? this.dimmedMaterials[mapped]
+                  : this.materials[mapped];
+            } else if (
+              focusMode === "f2l" ||
+              focusMode === "f2l-fr" ||
+              focusMode === "f2l-fl" ||
+              focusMode === "f2l-br" ||
+              focusMode === "f2l-bl"
+            ) {
               mesh.material = isF2LPair
                 ? this.focusedMaterials[mapped]
-                : faces.includes("D") && !isCenter
+                : faces.includes(topColor) && !isCenter
                   ? this.dimmedMaterials[mapped]
                   : this.materials[mapped];
             } else if (focusMode === "oll") {
               mesh.material =
                 cubie.coord.y === 1
-                  ? logical === "D"
+                  ? logical === topColor
                     ? this.focusedMaterials[mapped]
                     : this.dimmedMaterials[mapped]
                   : this.materials[mapped];
@@ -172,6 +220,15 @@ export class CubeModel {
         group.quaternion.copy(rotation);
       }
     }
+  }
+  getFocusedStickerIndices(): number[] {
+    const focusedSet = new Set<MeshStandardMaterial>(
+      Object.values(this.focusedMaterials),
+    );
+    return this.stickers
+      .filter(({ mesh }) => focusedSet.has(mesh.material as MeshStandardMaterial))
+      .map(({ index }) => index)
+      .sort((a, b) => a - b);
   }
   dispose() {
     const geometries = new Set<import("three").BufferGeometry>(),

@@ -1,9 +1,9 @@
 import { AmbientLight, ACESFilmicToneMapping, CircleGeometry, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, GridHelper, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, Quaternion, RingGeometry, Scene, Vector3, WebGLRenderer } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { CubeModel } from '../scene/cube-model';
+import { CubeModel, type CubeFocusMode } from '../scene/cube-model';
 import { MechanicalArm } from '../scene/arm';
-import { DEFAULT_PALETTE, NORMALS, moveAngle, type Move } from '../core/cube';
+import { DEFAULT_PALETTE, NORMALS, moveAngle, type Move, type Palette } from '../core/cube';
 import { CENTER, type HandPose, type MotionFrame, type Side } from '../scene/motion';
 import { contactTarget } from '../scene/finger-contact';
 import metadata from '../scene/finger-rig.json';
@@ -14,6 +14,8 @@ export class WujiSampleView {
   readonly camera=new PerspectiveCamera(36,1,.01,8);
   readonly renderer=new WebGLRenderer({antialias:true,alpha:true});
   readonly cube=new CubeModel();
+  palette:Palette=DEFAULT_PALETTE;
+  focusMode:CubeFocusMode='off';
   readonly controls:OrbitControls;
   private observer:ResizeObserver;
   private model?:Group;
@@ -144,7 +146,7 @@ export class WujiSampleView {
     }
     this.updateContacts(frame,move,shape);
     this.cube.root.visible=!shape;
-    this.cube.update(state,DEFAULT_PALETTE,frame.orientation,move,frame.angle);
+    this.cube.update(state,this.palette,frame.orientation,move,frame.angle,this.focusMode);
     this.model.updateMatrixWorld(true);
   }
   ghost(enabled:boolean){this.ghostEnabled=enabled;for(const m of this.materials){m.transparent=enabled;m.opacity=enabled?.25:1;m.depthWrite=!enabled;m.needsUpdate=true;}}
