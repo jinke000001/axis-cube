@@ -1,6 +1,6 @@
 {
   "version": "axis-u10-r1",
-  "artifactIdentity": "d7b791b35c477176d9d81271c0444033a316e1df9b0f3770845ec109dc770458",
+  "artifactIdentity": "7d4e4e0230e45fe8b36405710bfb9aa0bb31a671ea12136896c2e56f43b9ca67",
   "sources": {
     "c114-r1": "2f9fcae3944982fa30eb6c03ddc05f924a7be68a60ecc0bf0b31dcb969dadc5e",
     "exhibition-u8-r1": "28efa5658973066992183e9812742d733213b5ef05c01006f193576f6a739849"
@@ -127,7 +127,7 @@
     "src/platform/preferences.ts": "2faf50bf25ba9e4215633730f95325d81bfba83712191a2b80cc67840b3937db",
     "src/platform/runtime.ts": "6dd025d4fbdd86427b6992b488984a6c76921dfaed89a7643e6f3f2c5e2e2729",
     "src/scene/arm.ts": "44147417e92b355423a3bd30c00e421866104737844d1f1b2fc3457586337a51",
-    "src/scene/cube-model.ts": "82137db642fa40811361305d316267d1269d28e07466ecd3b4174d2935b76336",
+    "src/scene/cube-model.ts": "656040642783a7ae03994117c0002533bc493e112dc31cb23980b6cedec0a9fd",
     "src/scene/finger-cadence.ts": "d64b70166b1554737eb760eb311f0d1d515c1194cdcbb6e22df9c5b6ca1fd99a",
     "src/scene/finger-contact.ts": "817dae48e818140028209eb3970dcad7fe3feed110458f4879ba3590188ccd36",
     "src/scene/finger-data.ts": "26257ddd75519c11296675858304fbebfacf4b0ba5e6eab6b84df8fa90ae7e02",
@@ -256,7 +256,7 @@
     "src/wuji-samples/upper-seam-handoff.ts": "8a107e28c9fa07b2e0dfa3df9569ba180e0f22979cdc65ae459cde9fbca4889d",
     "src/wuji-samples/upper-support-handoff.ts": "03cccc65c3ef7f2943d29eb832639fd8b8abf40bdb6e967dbf66d26878ad0b75",
     "src/wuji-samples/upper-wide-phrase.ts": "b031b1b8bb440b4192df1575264d1b216b574e7adcc9518fd12087a60a910f50",
-    "src/wuji-samples/view.ts": "316dad7c53a7d9509b16b717e8ed49b0e1147b41f4b00cc16080ba2b798bb47b",
+    "src/wuji-samples/view.ts": "5cd516c62711d589632bce6e8a9cbf3cf9852a611264089746dfe0296bf3bd86",
     "src/wuji-samples/whole-axis.ts": "131e416f7e4403021a3527854b617d3968335ffccc3315882a165705a6413405",
     "src/wuji-samples/whole-yaw-exit-handoff.ts": "30c106bf4c5a539e56592793c249ce9c33a0a1d964979310987cf0fe3c0a7215",
     "src/wuji-samples/whole-yaw.ts": "f8fe5f61781af7616591ebdf31f37e25064c02d9ac8c38dd435e60ed28f6e8c2",

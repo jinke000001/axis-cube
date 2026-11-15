@@ -90,3 +90,76 @@ describe("CubeModel focus target highlighting", () => {
     model.dispose();
   });
 });
+
+describe("CubeModel X-ray see-through hands mode", () => {
+  it("keeps stickers opaque with emissive pop, shows depth-occluding body wireframe, and highlights active layer", () => {
+    const model = new CubeModel();
+    model.setXrayMode(true);
+    model.update(SOLVED, DEFAULT_PALETTE, new Quaternion(), "R", -Math.PI / 4, "oll");
+
+    const emissives = new Set<number>();
+    let visibleBodyEdgeCount = 0;
+
+    model.root.traverse((obj) => {
+      if ("isMesh" in obj && obj.isMesh) {
+        const mat = (obj as unknown as {
+          material: {
+            transparent: boolean;
+            opacity: number;
+            depthWrite: boolean;
+            emissiveIntensity?: number;
+          };
+        }).material;
+        expect(mat.transparent).toBe(false);
+        expect(mat.opacity).toBe(1);
+        expect(mat.depthWrite).toBe(true);
+        if (typeof mat.emissiveIntensity === "number") {
+          emissives.add(Number(mat.emissiveIntensity.toFixed(2)));
+        }
+      }
+      if ("isLineSegments" in obj && obj.isLineSegments && obj !== model.layerOutline && obj.visible) {
+        visibleBodyEdgeCount += 1;
+      }
+    });
+
+    expect(visibleBodyEdgeCount).toBe(26);
+    expect(emissives.has(0.16)).toBe(true);
+    expect(emissives.has(0.32)).toBe(true);
+    expect(model.layerOutline.visible).toBe(true);
+    expect(model.layerOutline.renderOrder).toBe(4);
+    const outlineMat = model.layerOutline.material as unknown as { color: { getHex: () => number } };
+    expect(outlineMat.color.getHex()).toBe(0xff3b30);
+
+    model.update(SOLVED, DEFAULT_PALETTE, new Quaternion(), undefined, 0, "off");
+    expect(model.layerOutline.visible).toBe(false);
+
+    model.setXrayMode(false);
+    model.update(SOLVED, DEFAULT_PALETTE, new Quaternion(), "R", -Math.PI / 4, "off");
+    expect(model.layerOutline.visible).toBe(false);
+
+    let restoredBodyEdgesVisible = 0;
+    const restoredNonZeroEmissives: number[] = [];
+    model.root.traverse((obj) => {
+      if ("isMesh" in obj && obj.isMesh) {
+        const mat = (obj as unknown as {
+          material: {
+            emissive?: { getHex: () => number };
+            emissiveIntensity?: number;
+          };
+        }).material;
+        const effectiveEmissive =
+          (mat.emissive?.getHex() ?? 0) === 0 ? 0 : (mat.emissiveIntensity ?? 0);
+        if (effectiveEmissive > 0) {
+          restoredNonZeroEmissives.push(effectiveEmissive);
+        }
+      }
+      if ("isLineSegments" in obj && obj.isLineSegments && obj !== model.layerOutline && obj.visible) {
+        restoredBodyEdgesVisible += 1;
+      }
+    });
+
+    expect(restoredBodyEdgesVisible).toBe(0);
+    expect(restoredNonZeroEmissives).toEqual([]);
+    model.dispose();
+  });
+});

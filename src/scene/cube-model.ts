@@ -1,4 +1,16 @@
-import { Color, Group, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from "three";
+import {
+  BoxGeometry,
+  Color,
+  EdgesGeometry,
+  Group,
+  LineBasicMaterial,
+  LineSegments,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  Quaternion,
+  Vector3,
+} from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { COLORS, NORMALS, SLOTS, moveAffects, type Face, type Palette, type Move } from "../core/cube";
 import { CENTER, CUBE_SIZE } from "./motion";
@@ -15,7 +27,17 @@ export type CubeFocusMode =
 export class CubeModel {
   root = new Group();
   exploded = 0;
+  readonly layerOutline: LineSegments;
+  private xrayEnabled = false;
   private cubies: { group: Group; coord: Vector3; stickers: { mesh: Mesh; index: number }[] }[] = [];
+  private bodies: Mesh[] = [];
+  private xrayBodyEdges: LineSegments[] = [];
+  private bodyMaterial: MeshStandardMaterial;
+  private xrayBodyMaterial: MeshBasicMaterial;
+  private xrayBodyEdgeMaterial: LineBasicMaterial;
+  private layerOutlineMaterial: LineBasicMaterial;
+  private zUnit = new Vector3(0, 0, 1);
+  private layerAlignQuat = new Quaternion();
   private stickers: { mesh: Mesh; index: number }[] = [];
   private cache = "";
   private materials: Record<Face, MeshStandardMaterial>;
@@ -35,11 +57,44 @@ export class CubeModel {
       3,
       0.0022,
     );
-    const bodyMaterial = new MeshStandardMaterial({
+    this.bodyMaterial = new MeshStandardMaterial({
       color: "#161b1d",
       metalness: 0.2,
       roughness: 0.3,
     });
+    this.xrayBodyMaterial = new MeshBasicMaterial({
+      color: "#05070b",
+      transparent: false,
+      opacity: 1,
+      depthWrite: true,
+      depthTest: true,
+      polygonOffset: true,
+      polygonOffsetFactor: 2,
+      polygonOffsetUnits: 2,
+    });
+    this.xrayBodyEdgeMaterial = new LineBasicMaterial({
+      color: "#b4c0d0",
+      transparent: true,
+      opacity: 0.44,
+      depthTest: true,
+      depthWrite: false,
+    });
+    const sharedBodyEdgeGeo = new EdgesGeometry(bodyGeometry, 24);
+    const layerBoxGeo = new BoxGeometry(1, 1, 1);
+    const layerEdgeGeo = new EdgesGeometry(layerBoxGeo, 1);
+    layerBoxGeo.dispose();
+    this.layerOutlineMaterial = new LineBasicMaterial({
+      color: "#ff3b30",
+      transparent: true,
+      opacity: 0.96,
+      depthTest: true,
+      depthWrite: false,
+    });
+    this.layerOutline = new LineSegments(layerEdgeGeo, this.layerOutlineMaterial);
+    this.layerOutline.name = "__xray_layer_outline__";
+    this.layerOutline.renderOrder = 4;
+    this.layerOutline.visible = false;
+    this.root.add(this.layerOutline);
     const stickerGeometry = new RoundedBoxGeometry(
       pitch - 0.004,
       pitch - 0.004,
@@ -82,10 +137,17 @@ export class CubeModel {
           const group = new Group(),
             coord = new Vector3(x, y, z),
             cubieStickers: { mesh: Mesh; index: number }[] = [];
-          const body = new Mesh(bodyGeometry, bodyMaterial);
+          const body = new Mesh(bodyGeometry, this.bodyMaterial);
           body.castShadow = true;
           body.receiveShadow = true;
           group.add(body);
+          this.bodies.push(body);
+          const bodyEdge = new LineSegments(sharedBodyEdgeGeo, this.xrayBodyEdgeMaterial);
+          bodyEdge.name = "__xray_cube_body_edges__";
+          bodyEdge.renderOrder = 1;
+          bodyEdge.visible = false;
+          body.add(bodyEdge);
+          this.xrayBodyEdges.push(bodyEdge);
           for (const slot of SLOTS.filter(
             (s) =>
               s.position[0] === x && s.position[1] === y && s.position[2] === z,
@@ -222,6 +284,68 @@ export class CubeModel {
         group.quaternion.copy(rotation);
       }
     }
+    if (this.xrayEnabled && move) {
+      const layers = move.layers ?? [1];
+      const minL = Math.min(...layers);
+      const maxL = Math.max(...layers);
+      const pitch = CUBE_SIZE / 3;
+      const lowBound =
+        minL * spread * pitch - (minL === -1 ? 0.5 * pitch + 0.0012 : 0.495 * pitch);
+      const highBound =
+        maxL * spread * pitch + (maxL === 1 ? 0.5 * pitch + 0.0012 : 0.495 * pitch);
+      const axialSpan = Math.max(0.001, highBound - lowBound);
+      const centerOffset = (lowBound + highBound) * 0.5;
+      const perpSpan = (2 * spread + 1) * pitch + 0.0024;
+      this.layerAlignQuat.setFromUnitVectors(this.zUnit, n);
+      this.layerOutline.position.copy(n).multiplyScalar(centerOffset);
+      this.layerOutline.quaternion.copy(rotation).multiply(this.layerAlignQuat);
+      this.layerOutline.scale.set(perpSpan, perpSpan, axialSpan);
+      this.layerOutline.visible = true;
+    } else {
+      this.layerOutline.visible = false;
+    }
+  }
+  setXrayMode(enabled: boolean) {
+    this.xrayEnabled = enabled;
+    for (const body of this.bodies) {
+      body.material = enabled ? this.xrayBodyMaterial : this.bodyMaterial;
+      body.renderOrder = 0;
+    }
+    for (const edge of this.xrayBodyEdges) {
+      edge.visible = enabled;
+    }
+    if (!enabled) {
+      this.layerOutline.visible = false;
+    }
+    for (const [face, color] of Object.entries(COLORS) as [Face, string][]) {
+      const base = this.materials[face];
+      base.transparent = false;
+      base.opacity = 1;
+      base.depthWrite = true;
+      base.emissive.set(enabled ? color : "#000000");
+      base.emissiveIntensity = enabled ? 0.16 : 0;
+      base.needsUpdate = true;
+
+      const focused = this.focusedMaterials[face];
+      focused.transparent = false;
+      focused.opacity = 1;
+      focused.depthWrite = true;
+      focused.emissive.set(color);
+      focused.emissiveIntensity = enabled ? 0.32 : 0.2;
+      focused.needsUpdate = true;
+
+      const dimmed = this.dimmedMaterials[face];
+      dimmed.transparent = false;
+      dimmed.opacity = 1;
+      dimmed.depthWrite = true;
+      dimmed.emissive.set("#000000");
+      dimmed.emissiveIntensity = 0;
+      dimmed.needsUpdate = true;
+    }
+    this.unknown.transparent = false;
+    this.unknown.opacity = 1;
+    this.unknown.depthWrite = true;
+    this.unknown.needsUpdate = true;
   }
   getFocusedStickerIndices(): number[] {
     const focusedSet = new Set<MeshStandardMaterial>(
@@ -234,16 +358,21 @@ export class CubeModel {
   }
   dispose() {
     const geometries = new Set<import("three").BufferGeometry>(),
-      materials = new Set<MeshStandardMaterial>([
+      materials = new Set<import("three").Material>([
         this.unknown,
+        this.bodyMaterial,
+        this.xrayBodyMaterial,
+        this.xrayBodyEdgeMaterial,
+        this.layerOutlineMaterial,
         ...Object.values(this.materials),
         ...Object.values(this.focusedMaterials),
         ...Object.values(this.dimmedMaterials),
       ]);
     this.root.traverse((node) => {
-      if (node instanceof Mesh) {
+      if (node instanceof Mesh || node instanceof LineSegments) {
         geometries.add(node.geometry);
-        materials.add(node.material as MeshStandardMaterial);
+        const list = Array.isArray(node.material) ? node.material : [node.material];
+        for (const mat of list) materials.add(mat);
       }
     });
     geometries.forEach((g) => g.dispose());
