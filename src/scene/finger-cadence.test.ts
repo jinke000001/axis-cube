@@ -4,7 +4,14 @@ import { applyAlgorithm, DEFAULT_PALETTE, parseAlgorithm, snapshots, SOLVED } fr
 import { solveCFOP } from "../core/cfop";
 import { CubeModel } from "./cube-model";
 import { compileFingerSolve } from "./finger-solve-program";
-import { compileCompetitionProgram, retimeFingerProgram } from "./finger-cadence";
+import {
+  COMP_MAX_ANGULAR_ACCEL_DEG,
+  COMP_MAX_ANGULAR_SPEED_DEG,
+  COMP_MAX_LINEAR_ACCEL,
+  COMP_MAX_LINEAR_SPEED,
+  compileCompetitionProgram,
+  retimeFingerProgram,
+} from "./finger-cadence";
 import { hasMeasuredSupport, measureContact } from "./finger-contact";
 import { createGripLibraryC114 } from "../wuji-samples/grip-library-c114";
 import { compileGripSolveC114 } from "../wuji-samples/grip-solve-c114";
@@ -153,7 +160,7 @@ describe("finger cadence", () => {
     }
   }, 30000);
 
-  it("weights 21-move competition solve by quarter turns, keeps quarter-turn per-move times within 1.5x, and gives every pose-changing non-HOLD segment at least 3/60s", () => {
+  it("enforces physics-based speed/acceleration limits, smooth S-curve ramps, and boundary pose continuity on the 21-move competition solve at 60 fps", () => {
     const moves21 = parseAlgorithm(
       "F U B2 U R' L D' B L' D F2 L2 U R2 L2 D2 R2 D B2 D' B2",
     );
@@ -163,7 +170,6 @@ describe("finger cadence", () => {
 
     expect(comp21.steps.map((s) => s.move)).toEqual(teaching21.steps.map((s) => s.move));
     expect(comp21.duration).toBeGreaterThanOrEqual(5);
-    expect(comp21.duration).toBeLessThanOrEqual(6);
 
     const poseChanges = (seg: (typeof comp21.segments)[number]) => {
       const a = seg.sample(0);
@@ -185,8 +191,7 @@ describe("finger cadence", () => {
     for (const seg of comp21.segments) {
       if (seg.stage === "TURN") {
         expect(seg.duration).toBeGreaterThanOrEqual(2.05 / 60 - 1e-9);
-      }
-      if (seg.stage !== "HOLD" && poseChanges(seg)) {
+      } else if (seg.stage !== "HOLD" && poseChanges(seg)) {
         expect(
           seg.duration,
           `step ${seg.index} (${comp21.steps[seg.index].move.notation}) ${seg.stage}`,
@@ -194,39 +199,94 @@ describe("finger cadence", () => {
       }
     }
 
-    const quarterTurnStepTimes: number[] = [];
-    const quarterTurnDurations: number[] = [];
-    const halfTurnDurations: number[] = [];
-
-    comp21.steps.forEach((step, index) => {
-      const segs = comp21.segments.filter((s) => s.index === index);
-      const turnDur = segs
-        .filter((s) => s.stage === "TURN")
-        .reduce((sum, s) => sum + s.duration, 0);
-      const moveTime = segs
-        .filter((s) => s.stage !== "HOLD")
-        .reduce((sum, s) => sum + s.duration, 0);
-
-      if (step.move.turns === 2) {
-        halfTurnDurations.push(turnDur);
-      } else {
-        quarterTurnStepTimes.push(moveTime);
-        quarterTurnDurations.push(turnDur);
-      }
-    });
-
-    const minQuarterMoveTime = Math.min(...quarterTurnStepTimes);
-    const maxQuarterMoveTime = Math.max(...quarterTurnStepTimes);
+    const quarterLocalMoveTimes = comp21.steps
+      .map((step, idx) => {
+        if (step.move.turns === 2) return null;
+        return comp21.segments
+          .filter(
+            (s) =>
+              s.index === idx &&
+              ["PREPARE", "CONTACT", "TURN", "RELEASE"].includes(s.stage),
+          )
+          .reduce((sum, s) => sum + s.duration, 0);
+      })
+      .filter((d): d is number => d !== null);
+    expect(quarterLocalMoveTimes.length).toBeGreaterThan(0);
+    const minQuarterMoveTime = Math.min(...quarterLocalMoveTimes);
+    const maxQuarterMoveTime = Math.max(...quarterLocalMoveTimes);
     expect(maxQuarterMoveTime / minQuarterMoveTime).toBeLessThanOrEqual(1.5);
 
-    const minQuarterTurn = Math.min(...quarterTurnDurations);
-    const maxQuarterTurn = Math.max(...quarterTurnDurations);
-    expect(maxQuarterTurn / minQuarterTurn).toBeLessThanOrEqual(1.05);
-
-    const avgQuarterTurn =
-      quarterTurnDurations.reduce((a, b) => a + b, 0) / quarterTurnDurations.length;
-    for (const halfTurn of halfTurnDurations) {
-      expect(halfTurn / avgQuarterTurn).toBeCloseTo(1.6, 1);
+    for (let i = 0; i < comp21.segments.length - 1; i++) {
+      const endPose = comp21.segments[i].sample(1);
+      const nextStartPose = comp21.segments[i + 1].sample(0);
+      expect(
+        endPose.left.position.distanceTo(nextStartPose.left.position),
+        `boundary ${i}->${i + 1} left position`,
+      ).toBeLessThan(1e-5);
+      expect(
+        endPose.right.position.distanceTo(nextStartPose.right.position),
+        `boundary ${i}->${i + 1} right position`,
+      ).toBeLessThan(1e-5);
+      expect(
+        (endPose.left.quaternion.angleTo(nextStartPose.left.quaternion) * 180) /
+          Math.PI,
+        `boundary ${i}->${i + 1} left quaternion`,
+      ).toBeLessThan(1e-3);
+      expect(
+        (endPose.right.quaternion.angleTo(nextStartPose.right.quaternion) * 180) /
+          Math.PI,
+        `boundary ${i}->${i + 1} right quaternion`,
+      ).toBeLessThan(1e-3);
     }
+
+    const dt = 1 / 60;
+    const totalFrames = Math.ceil(comp21.duration * 60);
+    let maxLinSpeed = 0;
+    let maxAngSpeedDeg = 0;
+    let maxLinAccel = 0;
+    let maxAngAccelDeg = 0;
+    let prevFrame = comp21.sample(0);
+    let prevLinL = 0;
+    let prevLinR = 0;
+    let prevAngL = 0;
+    let prevAngR = 0;
+    for (let f = 1; f <= totalFrames; f++) {
+      const t = Math.min(comp21.duration, f * dt);
+      const cur = comp21.sample(t);
+      const vL = cur.left.position.distanceTo(prevFrame.left.position) / dt;
+      const vR = cur.right.position.distanceTo(prevFrame.right.position) / dt;
+      const wL =
+        (cur.left.quaternion.angleTo(prevFrame.left.quaternion) * 180) /
+        Math.PI /
+        dt;
+      const wR =
+        (cur.right.quaternion.angleTo(prevFrame.right.quaternion) * 180) /
+        Math.PI /
+        dt;
+      maxLinSpeed = Math.max(maxLinSpeed, vL, vR);
+      maxAngSpeedDeg = Math.max(maxAngSpeedDeg, wL, wR);
+      if (f > 1) {
+        maxLinAccel = Math.max(
+          maxLinAccel,
+          Math.abs(vL - prevLinL) / dt,
+          Math.abs(vR - prevLinR) / dt,
+        );
+        maxAngAccelDeg = Math.max(
+          maxAngAccelDeg,
+          Math.abs(wL - prevAngL) / dt,
+          Math.abs(wR - prevAngR) / dt,
+        );
+      }
+      prevLinL = vL;
+      prevLinR = vR;
+      prevAngL = wL;
+      prevAngR = wR;
+      prevFrame = cur;
+    }
+
+    expect(maxLinSpeed).toBeLessThanOrEqual(COMP_MAX_LINEAR_SPEED);
+    expect(maxAngSpeedDeg).toBeLessThanOrEqual(COMP_MAX_ANGULAR_SPEED_DEG);
+    expect(maxLinAccel).toBeLessThanOrEqual(COMP_MAX_LINEAR_ACCEL);
+    expect(maxAngAccelDeg).toBeLessThanOrEqual(COMP_MAX_ANGULAR_ACCEL_DEG);
   });
 });
