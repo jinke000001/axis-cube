@@ -1,6 +1,6 @@
 {
   "version": "axis-u10-r1",
-  "artifactIdentity": "91998ce057152d72b7e8f9f97180b6cacef70ed9eb41e08b4d3ba145105888a5",
+  "artifactIdentity": "d07c95d4679f106b4cfa1e273ae377cf514ed39d04dbc7d103ec7dfd0498640f",
   "sources": {
     "c114-r1": "2f9fcae3944982fa30eb6c03ddc05f924a7be68a60ecc0bf0b31dcb969dadc5e",
     "exhibition-u8-r1": "28efa5658973066992183e9812742d733213b5ef05c01006f193576f6a739849"
@@ -171,16 +171,16 @@
     "src/wuji-exhibition-u8-r1/teaching-wording.ts": "9bfbc78dc980aeb3d217193436a99ffe0484c6eeda816021b49d7bfc34cbdede",
     "src/wuji-exhibition-u9-r1/AppShell.tsx": "604c331487aeeb3e780435253c4fd2556c80a7bd805952f9f6d4e0dc5a4a000c",
     "src/wuji-exhibition-u9-r1/ExhibitionApp.tsx": "dc63243480423fffe37516c79521fb26eea4da9e19cfa5a3fcff20e5760f560b",
-    "src/wuji-exhibition-u9-r1/ShowcaseHeroApp.tsx": "fa2d56b946d91f02cc7f88d7eac338e4b37ef2742228b2f28ee06be23958fec5",
+    "src/wuji-exhibition-u9-r1/ShowcaseHeroApp.tsx": "437214e93c9ed684a9d35c210be5d95dff7ee6e988d780f3d204a3534adfb9bc",
     "src/wuji-exhibition-u9-r1/XrayPostprocess.tsx": "9b24a44a250eefc747136f823d6a6158c9c9b05cd616e99e14a016d5f278bda1",
     "src/wuji-exhibition-u9-r1/compact-demonstrations.json": "211c534bb6d0f7b40ed70682f547d89fc69bf6208affd3e078ca7e126c41fbfd",
     "src/wuji-exhibition-u9-r1/hero-cfop-loader.ts": "1041cf669aeb0bd41f8bd64b37613d39dbe6ec78008e150913fde146fb828f49",
-    "src/wuji-exhibition-u9-r1/hero-intro.ts": "a7d9597b074a3e78d3eb919906c85ad39c5f45121d0afb071e8f21da207a4b76",
+    "src/wuji-exhibition-u9-r1/hero-intro.ts": "cc52e2e57a3c96424705577b3ebecdc678e172be6a99b578e5cec3505336ef78",
     "src/wuji-exhibition-u9-r1/hero-solve54-data.ts": "0bd2689d20bf8b107e0554287e9e1d7f03f76de6c894ac98290496629b03ff88",
     "src/wuji-exhibition-u9-r1/hero-solve54.baked.json": "a3699bed05735fb3b6a42cd3911e0e727b8391bcca3ef8b7ef9fde9b0086672d",
     "src/wuji-exhibition-u9-r1/library-availability.ts": "228bee190416e3d6f64f99e330c014432d5ccfc2f1bb4c227852c4089951902e",
     "src/wuji-exhibition-u9-r1/main.tsx": "4c7c39e913f7803eb55b2a4c8abb828eb4b35d386b597accf64b6cc1c2a10304",
-    "src/wuji-exhibition-u9-r1/mobile-capture.css": "5ae7ba25dbe7be935ad282adfbca9689ab79b07502eb95c9ac17aae9dcc0d08c",
+    "src/wuji-exhibition-u9-r1/mobile-capture.css": "a88774abc882702eeaf1e165c81268cf001dcf532260218612fd67340c3da749",
     "src/wuji-exhibition-u9-r1/showcase-presets.ts": "0ae61914baf0be2d684985d448ece881bb1cb087937272405d1d29cc78132476",
     "src/wuji-exhibition-u9-r1/step-descriptions.ts": "9505a62e79c1abf50c1519536456d9973083a528f405d76b0c598cb2b2272b3e",
     "src/wuji-samples/back-flick.ts": "d5569eb294edb0a2965c9ea70e9c10c35f9c9e7b6dc2da785cbfa2d4014d8806",

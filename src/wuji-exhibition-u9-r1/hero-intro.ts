@@ -99,3 +99,127 @@ export function shouldAutoStartHeroSolve(params: HeroSolveAutoStartParams): bool
     !params.autoStarted
   );
 }
+
+export interface HeroLiveTimerState {
+  phase: HeroCutPhase;
+  showcase: string;
+  duration: number;
+  displayTime: number;
+  maxTimeSeen: number;
+  completedHold: boolean;
+  resetGeneration: number;
+}
+
+export interface HeroLiveTimerSample {
+  phase: HeroCutPhase;
+  showcase: string;
+  time: number;
+  duration: number;
+  resetGeneration: number;
+}
+
+export function createInitialHeroTimerState(
+  phase: HeroCutPhase,
+  showcase: string,
+): HeroLiveTimerState {
+  return {
+    phase,
+    showcase,
+    duration: 0,
+    displayTime: 0,
+    maxTimeSeen: 0,
+    completedHold: false,
+    resetGeneration: 0,
+  };
+}
+
+/**
+ * Tracks the hero competition stopwatch: holds 0.00 during the intro cuts,
+ * counts up during the solve pass, and latches on the final solve duration
+ * once the animation finishes or wraps for replay.
+ */
+export function stepHeroLiveTimer(
+  state: HeroLiveTimerState,
+  sample: HeroLiveTimerSample,
+): HeroLiveTimerState {
+  const duration = Number.isFinite(sample.duration) && sample.duration > 0 ? sample.duration : 0;
+  const rawTime = Number.isFinite(sample.time) && sample.time > 0 ? sample.time : 0;
+
+  if (sample.phase !== "solve") {
+    return {
+      phase: sample.phase,
+      showcase: sample.showcase,
+      duration,
+      displayTime: 0,
+      maxTimeSeen: 0,
+      completedHold: false,
+      resetGeneration: sample.resetGeneration,
+    };
+  }
+
+  const enteredSolve = state.phase !== "solve";
+  const switchedShowcase = state.showcase !== sample.showcase;
+  const manualReset = state.resetGeneration !== sample.resetGeneration;
+
+  if (enteredSolve || switchedShowcase || manualReset) {
+    // Ignore stale intro playback time before the transition's seek(0) settles.
+    const seededTime = rawTime <= 0.35 ? (duration > 0 ? Math.min(rawTime, duration) : rawTime) : 0;
+    return {
+      phase: sample.phase,
+      showcase: sample.showcase,
+      duration,
+      displayTime: seededTime,
+      maxTimeSeen: seededTime,
+      completedHold: false,
+      resetGeneration: sample.resetGeneration,
+    };
+  }
+
+  if (state.completedHold) {
+    const heldTime = duration > 0 ? duration : state.displayTime;
+    if (duration === state.duration && heldTime === state.displayTime) {
+      return state;
+    }
+    return {
+      ...state,
+      duration,
+      displayTime: heldTime,
+    };
+  }
+
+  const clampedTime = duration > 0 ? Math.min(rawTime, duration) : rawTime;
+  const reachedEnd = duration > 0 && clampedTime >= duration - 0.015;
+  const wrappedLoop =
+    duration > 0 && state.maxTimeSeen >= duration * 0.65 && clampedTime < state.maxTimeSeen * 0.4;
+
+  if (reachedEnd || wrappedLoop) {
+    return {
+      ...state,
+      duration,
+      displayTime: duration,
+      maxTimeSeen: duration,
+      completedHold: true,
+    };
+  }
+
+  const nextMax = Math.max(state.maxTimeSeen, clampedTime);
+  if (
+    duration === state.duration &&
+    Math.abs(clampedTime - state.displayTime) < 1e-6 &&
+    nextMax === state.maxTimeSeen
+  ) {
+    return state;
+  }
+
+  return {
+    ...state,
+    duration,
+    displayTime: clampedTime,
+    maxTimeSeen: nextMax,
+  };
+}
+
+export function formatHeroTimerDisplay(seconds: number): string {
+  const safe = Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
+  return `${safe.toFixed(2)}s`;
+}

@@ -6,9 +6,12 @@ import { preloadWujiHandsModel } from "../wuji-samples/view";
 import type { HeroStageRestoreSource } from "./hero-solve54-data";
 import {
   type HeroCutPhase,
+  createInitialHeroTimerState,
+  formatHeroTimerDisplay,
   isHeroCutPhase,
   scheduleHeroIntroSequence,
   shouldAutoStartHeroSolve,
+  stepHeroLiveTimer,
 } from "./hero-intro";
 
 const LazyXrayPostprocess = lazy(() => import("./XrayPostprocess"));
@@ -107,6 +110,24 @@ export default function ShowcaseHeroApp({
     resolveInitialCutPhase(runKey, prefersReducedMotion),
   );
   const [heroFlash, setHeroFlash] = useState(false);
+  const [timerResetGen, setTimerResetGen] = useState(0);
+  const [heroTimerState, setHeroTimerState] = useState(() =>
+    createInitialHeroTimerState(heroCutPhase, heroShowcase),
+  );
+
+  useEffect(() => {
+    setHeroTimerState((prev) =>
+      stepHeroLiveTimer(prev, {
+        phase: heroCutPhase,
+        showcase: heroShowcase,
+        time: status.time ?? 0,
+        duration: status.duration ?? 0,
+        resetGeneration: timerResetGen,
+      }),
+    );
+  }, [heroCutPhase, heroShowcase, status.time, status.duration, timerResetGen]);
+
+  const heroTimerDisplay = formatHeroTimerDisplay(heroTimerState.displayTime);
 
   useEffect(() => {
     preloadWujiHandsModel();
@@ -373,6 +394,7 @@ export default function ShowcaseHeroApp({
                         className={heroCutPhase === "solve" ? "is-active" : ""}
                         onClick={() => {
                           setHeroCutPhase("solve");
+                          setTimerResetGen((n) => n + 1);
                           stage.current?.seek(0);
                           stage.current?.play();
                         }}
@@ -388,6 +410,7 @@ export default function ShowcaseHeroApp({
                         onClick={() => {
                           setHeroShowcase("solve-54");
                           setHeroCutPhase("solve");
+                          setTimerResetGen((n) => n + 1);
                         }}
                       >
                         全复原 · 54步
@@ -399,6 +422,7 @@ export default function ShowcaseHeroApp({
                         onClick={() => {
                           setHeroShowcase("gan-pll-08");
                           setHeroCutPhase("solve");
+                          setTimerResetGen((n) => n + 1);
                         }}
                       >
                         PLL 08 · T-Perm
@@ -410,6 +434,7 @@ export default function ShowcaseHeroApp({
                         onClick={() => {
                           setHeroShowcase("gan-pll-21");
                           setHeroCutPhase("solve");
+                          setTimerResetGen((n) => n + 1);
                         }}
                       >
                         PLL 21 · Na-Perm
@@ -427,32 +452,45 @@ export default function ShowcaseHeroApp({
                 </div>
                 <div className="cd-hero-bottom">
                   <div className="cd-hero-copy">
-                    <div className="cd-hero-badges">
-                      <span className="cd-hero-pill is-accent">
-                        {(status.duration ?? 0) > 0
-                          ? `● 竞速 · ${status.duration!.toFixed(2)}s`
-                          : "● 竞速 · 载入中"}
+                    <div className="cd-hero-timer" aria-label={`竞速计时 ${heroTimerDisplay}`}>
+                      <span className="cd-hero-timer-label">
+                        <span
+                          className={`cd-hero-live-dot ${heroTimerState.completedHold ? "is-held" : ""}`}
+                          aria-hidden="true"
+                        />
+                        <span>竞速 LIVE</span>
                       </span>
-                      <span className="cd-hero-pill">CAD X-RAY 透视切镜</span>
-                      <span className="cd-hero-pill">物理限速连贯动作</span>
-                      <span className="cd-hero-pill">三点真实承托</span>
+                      <span className="cd-hero-timer-value">{heroTimerDisplay}</span>
                     </div>
-                    <h2>YOU CAN SEE EVERY TURN // 极速复原，拆解每一记指尖拨层</h2>
-                    <p>
-                      纯黑画布下以工程 X-Ray 透视双臂灵巧手与魔方内部结构，硬切直入竞速全速复原。随时切换至分步教学原速。
-                    </p>
+                    <div className="cd-hero-headline-group">
+                      <h2>YOU CAN SEE EVERY TURN</h2>
+                      <p className="cd-hero-subtitle">极速复原，拆解每一记指尖拨层</p>
+                    </div>
+                    <p className="cd-hero-desc">双臂灵巧手实时复原 · 可切换分步教学</p>
                   </div>
                   <div className="cd-hero-actions">
                     <button type="button" className="cd-hero-cta" onClick={onExitToLibrary}>
                       开始探索
                     </button>
-                    <button
-                      type="button"
+                    <a
+                      href="/solve"
                       className="cd-hero-secondary"
-                      onClick={onExitToSolve}
+                      onClick={(event) => {
+                        if (
+                          event.metaKey ||
+                          event.ctrlKey ||
+                          event.shiftKey ||
+                          event.altKey ||
+                          event.button !== 0
+                        ) {
+                          return;
+                        }
+                        event.preventDefault();
+                        onExitToSolve();
+                      }}
                     >
-                      还原我的魔方 (/solve)
-                    </button>
+                      还原我的魔方 →
+                    </a>
                   </div>
                 </div>
               </div>
