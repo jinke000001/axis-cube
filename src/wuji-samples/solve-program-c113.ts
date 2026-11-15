@@ -2,16 +2,16 @@ import{Quaternion,Vector3}from'three';import{NORMALS,moveAngle,type Move}from'..
 import{clonePose,fingerContacts,fingerLibrary,handPose,oppositeHand}from'../scene/finger-data';import type{FingerProgram,FingerSegment}from'../scene/finger-program';import type{FingerContact}from'../scene/finger-contact';import type{Side,HandPose,MotionFrame}from'../scene/motion';
 import{createTipFlickProgram}from'./tip-flick';import{createLeftSideFlickProgram}from'./left-side-flick';import{createLocalU2Program}from'./compact-relay-local-c111';import{createFrontFlickProgram}from'./front-flick';import{createBackFlickProgram}from'./back-flick';import{createBottomRingProgram}from'./bottom-ring';import{createLocalBottomDoubleProgram}from'./bottom-double-local-c110';
 import{createOuterWristProgram,createOuterDoubleFlickProgram}from'./outer-primitives-c113';import{createReverseDoubleProgram}from'./reverse-double-c113';import{leftWristHandoff}from'./left-wrist-handoff-c113';import type{HandoffPart}from'./compact-handoff';import{frontHandoff}from'./front-handoff';import{backHandoff}from'./back-handoff';import{ringHandoff}from'./ring-handoff';import{bottomSupportHandoff}from'./bottom-support-handoff';import{rightHalfHandoff}from'./right-half-handoff';
-import{createDoubleStrokeProgram}from'./double-stroke-c110';
+import{buildRightContextC110}from'./c110-right-context';
 import{localFlickHandoff}from'./local-flick-handoff-c113';import type{FingerIndex}from'../scene/finger-rig';
 export const SOLVE_OUTER_NOTATIONS=['U',"U'",'U2',"U2'",'R',"R'",'R2',"R2'",'F',"F'",'F2',"F2'",'D',"D'",'D2',"D2'",'L',"L'",'L2',"L2'",'B',"B'",'B2',"B2'"] as const;
 type Family='standard'|'front'|'back'|'ring'|'bottom-support'|'left-wrist'|'right-wrist';
 type Guide={pad:Vector3;normal:Vector3;finger:number;family:Family};
 const same=(a:HandPose,b:HandPose)=>a.position.distanceTo(b.position)<1e-8&&a.quaternion.clone().normalize().angleTo(b.quaternion.clone().normalize())<1e-7&&Object.entries(a.joints!).every(([k,v])=>Math.abs(v-b.joints![k])<1e-8);
 // Reuse only exact accepted endpoints/poses of the context-aware C110 R/U bridge.
-let _context:FingerSegment[]|undefined;
-const getContext=()=>_context??(_context=createDoubleStrokeProgram('gan-f2l-40').segments.filter(s=>s.stage==='TRANSFER'&&s.active==='right'));
-function contextual(parts:HandoffPart[],side:Side){const context=getContext();return parts.map(part=>{if(side!=='right')return part;const old=context.find(s=>same(s.sample(0).right,part.sample(0))&&same(s.sample(1).right,part.sample(1)));return old?{duration:old.duration,phase:'C110已验连接 · '+old.phase,sample:(p:number)=>old.sample(p).right}:part;});}
+let _context:HandoffPart[]|undefined;
+const getContext=()=>_context??(_context=buildRightContextC110());
+function contextual(parts:HandoffPart[],side:Side){const context=getContext();return parts.map(part=>{if(side!=='right')return part;const old=context.find(s=>same(s.sample(0),part.sample(0))&&same(s.sample(1),part.sample(1)));return old?{duration:old.duration,phase:'C110已验连接 · '+old.phase,sample:old.sample}:part;});}
 const nativeCache=new Map<string,FingerProgram>(),bridgeCache=new Map<string,HandoffPart[]>(),sampleCache=new Map<string,FingerSegment['sample']>();
 function nativeUncached(move:Move,before?:number):FingerProgram{
  if(move.kind||!SOLVE_OUTER_NOTATIONS.includes(move.notation as typeof SOLVE_OUTER_NOTATIONS[number]))throw Error('尚未验证的复原动作：'+move.notation);

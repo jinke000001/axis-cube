@@ -24,7 +24,7 @@ import {
   type CFOPStage,
 } from "../learning/cfop-library";
 import { COLOR_NAMES, DEFAULT_PALETTE, type Move } from "../core/cube";
-import { buildExplainableSubstages } from "../core/cfop-case-matcher";
+import type { ExplainableSubstage } from "../core/cfop-case-matcher";
 import { CFOPDiagram } from "../site/CFOPDiagram";
 import { navigate, navigationDepth } from "../site/router";
 import {
@@ -33,7 +33,7 @@ import {
   subscribeToAppState,
 } from "../platform/lifecycle";
 import { getCaseFormulas } from "../demonstrator/catalog";
-import { availableDemonstrationCount, isDemonstrationAvailable } from "../wuji-exhibition-u8-r1/availability";
+import { availableDemonstrationCount, isDemonstrationAvailable } from "./library-availability";
 import { formulaHref, useFormulaRoute } from "../wuji-exhibition-u8-r1/routes";
 import {
   DEFAULT_PREFERENCES,
@@ -51,7 +51,7 @@ import type {
   DemonstratorStatus,
   FormulaRecord,
 } from "../demonstrator/types";
-import { useRestore } from '../wuji-solve-u9-r1/use-restore';
+import { useRestoreLazy } from '../wuji-solve-u9-r1/use-restore-lazy';
 import{exportSession}from'../core/session';
 import { describeStepMove } from "./step-descriptions";
 
@@ -161,7 +161,7 @@ export default function ExhibitionApp({
   onReopenHero?: () => void;
 } = {}) {
   const { formula, retired, missing, personal } = useFormulaRoute();
-  const { flow, state: restore } = useRestore(personal);
+  const { flow, state: restore } = useRestoreLazy(personal);
   const importFile = useRef<HTMLInputElement>(null);
   const recovery = restore.recovery;
   const motionFailed = personal && !restore.source && !!recovery && restore.motionFailed;
@@ -270,14 +270,30 @@ export default function ExhibitionApp({
     setLearningProgress(next);
     saveLearningProgress(next);
   };
-  const explainableSubstages = useMemo(() => {
-    if (!personal || !restore.source) return [];
-    return buildExplainableSubstages(
-      restore.source.states,
-      restore.source.steps.map((s) => s.move),
-      restore.source.session.phases,
-      restore.source.palette,
-    );
+  const [explainableSubstages, setExplainableSubstages] = useState<
+    ExplainableSubstage[]
+  >([]);
+  useEffect(() => {
+    if (!personal || !restore.source) {
+      setExplainableSubstages([]);
+      return;
+    }
+    const source = restore.source;
+    let active = true;
+    void import("../core/cfop-case-matcher").then((m) => {
+      if (!active) return;
+      setExplainableSubstages(
+        m.buildExplainableSubstages(
+          source.states,
+          source.steps.map((s) => s.move),
+          source.session.phases,
+          source.palette,
+        ),
+      );
+    });
+    return () => {
+      active = false;
+    };
   }, [personal, restore.source]);
   const openDrawer = (kind: "list" | "details") => {
     opener.current = document.activeElement as HTMLElement;

@@ -1,8 +1,8 @@
 import { snapshots } from "../core/cube";
 import type { FormulaRecord } from "../demonstrator/types";
 import type { FingerProgram } from "../scene/finger-program";
-import { isDemonstrationAvailable } from "./availability";
-import { createApprovedProgram } from "./program";
+import { isDemonstrationAvailable } from "../wuji-exhibition-u9-r1/library-availability";
+import { createGripLibraryC114Async } from "../wuji-samples/grip-library-c114-async";
 
 export interface CfopStageLoadResult {
   available: boolean;
@@ -12,11 +12,13 @@ export interface CfopStageLoadResult {
 
 export { isDemonstrationAvailable };
 
-export function loadCfopStageProgram(formula: FormulaRecord): CfopStageLoadResult {
+export async function loadCfopStageProgram(
+  formula: FormulaRecord,
+): Promise<CfopStageLoadResult> {
   if (!isDemonstrationAvailable(formula.id)) {
     return { available: false, states: [] };
   }
-  const baseProgram = createApprovedProgram(formula.id);
+  const baseProgram = await createGripLibraryC114Async(formula.id);
   if (
     baseProgram.steps.length !== formula.steps.length ||
     baseProgram.steps.some(

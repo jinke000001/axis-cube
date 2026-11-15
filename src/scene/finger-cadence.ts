@@ -1,6 +1,6 @@
 import { RACE_DURATION, type HandPose } from "./motion";
 import type { FingerProgram, FingerSegment } from "./finger-program";
-import { retainJoinedGrip } from "./finger-program-assembly";
+import { retainJoinedGrip } from "./finger-grip-retain";
 
 const ARC_DIVISIONS = 128;
 const RAMP = 0.15;

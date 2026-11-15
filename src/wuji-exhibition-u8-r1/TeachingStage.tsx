@@ -209,7 +209,8 @@ const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function N
      const cachedAvail=cfopAvailabilityCache.get(f.id);if(cachedAvail!==undefined)setStageAvailable(cachedAvail);
      void loadCfopStage().then(async loader=>{
       if(disposed||gen!==generation)return;
-      const res=loader.loadCfopStageProgram(f);
+      const res=await loader.loadCfopStageProgram(f);
+      if(disposed||gen!==generation)return;
       cfopAvailabilityCache.set(f.id,res.available);setStageAvailable(res.available);
       if(!res.available){baseProgram=undefined;program=undefined;dirty=true;wake();emit(true);return;}
       baseProgram=res.baseProgram;states=res.states;
