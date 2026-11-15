@@ -1,6 +1,6 @@
 {
   "version": "axis-u10-r1",
-  "artifactIdentity": "a1572ca114451bbf606e806b111890bd18711f05355445fbad8de322282faa5d",
+  "artifactIdentity": "3bda02d5d02bc3f679905b2f074189399b8d424c60aaa3ada795930c31779e29",
   "sources": {
     "c114-r1": "2f9fcae3944982fa30eb6c03ddc05f924a7be68a60ecc0bf0b31dcb969dadc5e",
     "exhibition-u8-r1": "28efa5658973066992183e9812742d733213b5ef05c01006f193576f6a739849"
@@ -39,7 +39,7 @@
     "exhibition-u8-r1.vite.config.ts": "10be5ddc4015a82e0ec9a82fa903ae846d491212c4b318483eda3fed964ba4ec",
     "exhibition-u8-r1/index.html": "e68c2855645229cc8f26c3ea087b67e7465e8d8f2e2e741e697aed9f63873d10",
     "exhibition-u9-r1/index.html": "200a3facd119c2978938c5a24752c8b6b76ec9235b971b00bd03adbd38e3a608",
-    "exhibition.vite.config.ts": "b984749e3a16f20e27169d0526f6889ba95466c5eb79f2abd19367772e764289",
+    "exhibition.vite.config.ts": "d215ef15dc4ea3a54ad5ca737c011e7472c0f9a94f6315ed473552e0d859a19d",
     "package-lock.json": "6bf37455de68c4be8ffaea0a7cb2b0e277ce1c8f42969d69afa00f29ce8b0937",
     "public/axis-mark.svg": "5b8a163971178f485e341e2f28eed6358b400dec0d3f366d5124180a8aec546b",
     "public/licenses/array-element-combiner.txt": "cb0f2171f0cd75a497c7bd4f9e9d33e0b732461578d6cf51a6fbc3edb3b975a6",
@@ -73,7 +73,7 @@
     "public/models/wuji-teaching/wuji-teaching-hands.glb": "b43bec42dddac4395f4473f444aa1a9aa60c0a88f1ffa8225ec452aa7f3f12e9",
     "public/vendor/opencv/opencv-4.13.0.js": "e6c3d2f227e51db10f00532d86881940cb74cff3cf1aac3f59feff2292a004da",
     "release-u8-r1.vite.config.ts": "ec59529c028daf941c6c300229c93d1818c28babdcc8bb2398d39d2d951647bf",
-    "release-u9-r1.vite.config.ts": "87785ab059325eb647c7f75dac5a1d13defdd32df941f0814488a51379f96239",
+    "release-u9-r1.vite.config.ts": "6f22d096b9d57c1f6304d48664e792770eaf4a892440165b617ed08fa9bac571",
     "release/netlify/_headers": "267e1c26d816e3528ee69942a19188ff42c7dbad77d4285a2fabab52dce60766",
     "release/netlify/_redirects": "8c296a9daa8f996c81d77f3ceea03af8b6c6da4051b0935919fcf1521275c49c",
     "scripts/wuji-samples/package-exhibition.mjs": "253d8efccc24284696e803a273e40d887d066ba316ee248694b4d0b7da5f0672",
@@ -294,6 +294,7 @@
     "vendor/cubejs/lib/cube.js": "450a53a9acf5033fde7ca23be8fd08ac37d30f04c58aac63f053a1c05a7f5802",
     "vendor/cubejs/lib/solve.js": "d3d123bdc347398d4ed30edfd8714f62ab897b5a2671e81c4f90f8415feddd7b",
     "vendor/cubejs/package.json": "8aa881722d73fcfbb8a9cb1c33ff8fc5b763c582a99e4ade5e51af612fb725e3",
-    "vendor/rubiks-cube-solver/index.js": "0510c3b9fb3a067fcfc5069638122b4cb919f11ea8dc00c91b8b46c1d533c868"
+    "vendor/rubiks-cube-solver/index.js": "0510c3b9fb3a067fcfc5069638122b4cb919f11ea8dc00c91b8b46c1d533c868",
+    "vite.chunking.ts": "81e5347e20a1438e3d3026467fdcd4216146e91069255686ae49472965ff3cb3"
   }
 }

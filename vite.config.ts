@@ -1,5 +1,6 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
+import { vendorChunkOutput } from "./vite.chunking.ts";
 export default defineConfig({
   plugins: [react()],
   test: {
@@ -11,5 +12,8 @@ export default defineConfig({
   },
   server: { watch: { ignored: ["**/._*"] } },
   optimizeDeps: { include: ["cubejs"] },
-  build: { commonjsOptions: { include: [/vendor\/cubejs/, /node_modules/] } },
+  build: {
+    commonjsOptions: { include: [/vendor\/cubejs/, /node_modules/] },
+    rolldownOptions: { output: vendorChunkOutput },
+  },
 });
