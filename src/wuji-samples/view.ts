@@ -1,4 +1,4 @@
-import { AmbientLight, ACESFilmicToneMapping, BufferGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, EdgesGeometry, GridHelper, Group, HemisphereLight, LineBasicMaterial, LineSegments, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, Quaternion, RingGeometry, Scene, Vector3, WebGLRenderer } from 'three';
+import { AmbientLight, ACESFilmicToneMapping, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, EdgesGeometry, GridHelper, Group, HemisphereLight, LineBasicMaterial, LineSegments, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, Quaternion, RingGeometry, Scene, Vector3, WebGLRenderer } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -34,7 +34,7 @@ if (typeof window !== 'undefined' && typeof window.location?.origin === 'string'
 
 export class WujiSampleView {
   readonly scene=new Scene();
-  readonly camera=new PerspectiveCamera(36,1,.01,8);
+  readonly camera=new PerspectiveCamera(36,1,.01,16);
   readonly renderer=new WebGLRenderer({antialias:true,alpha:true});
   readonly cube=new CubeModel();
   palette:Palette=DEFAULT_PALETTE;
@@ -71,7 +71,7 @@ export class WujiSampleView {
     this.renderer.toneMapping=ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.25;
     this.renderer.domElement.setAttribute('role','img');this.renderer.domElement.setAttribute('aria-label','真实早期白色机械手三维样片，可拖动查看');
     host.append(this.renderer.domElement);
-    this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.target.copy(CENTER);this.controls.enablePan=false;this.controls.enableDamping=false;this.controls.minDistance=.25;this.controls.maxDistance=2.4;this.controls.maxPolarAngle=Math.PI*.9;
+    this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.target.copy(CENTER);this.controls.enablePan=false;this.controls.enableDamping=false;this.controls.minDistance=.25;this.controls.maxDistance=5;this.controls.maxPolarAngle=Math.PI*.9;
     this.scene.add(new AmbientLight('#e2ebec',.6),new HemisphereLight('#dfeeff','#1b201e',2));
     for(const [idx,[color,intensity,position]] of ([['#fff3df',3,[.6,1,.7]],['#9dcde8',2,[-.6,.8,-.4]],['#ffffff',1,[0,.2,-.6]]] as const).entries()){const l=new DirectionalLight(color,intensity);l.position.set(position[0],position[1],position[2]);if(idx===0)this.keyLight=l;if(idx===1)this.rimLight=l;this.scene.add(l);}
     this.initContactIndicators();
@@ -202,7 +202,7 @@ export class WujiSampleView {
   }
   setOrthoCut(cut:'off'|'front'|'top'|'side') {
     if(cut==='off')return;
-    const aspectScale=this.camera.aspect<1?Math.min(1.65,1/Math.max(.55,this.camera.aspect)):1;
+    const aspectScale=this.camera.aspect<1?Math.min(2.6,1.12/Math.max(.40,this.camera.aspect)):1;
     this.camera.fov=15;
     if(cut==='front'){
       this.camera.position.set(0,.355,1.56*aspectScale);
@@ -291,6 +291,8 @@ export class WujiSampleView {
   setHeroStage(enabled:boolean){
     this.renderer.toneMappingExposure=enabled?1.38:1.25;
     this.gridHelper.visible=!enabled;
+    this.floorMesh.visible=!enabled;
+    this.scene.background=enabled?new Color('#000000'):null;
     const floorMat=this.floorMesh.material as MeshStandardMaterial;
     floorMat.color.set('#000000');
     floorMat.roughness=enabled?.48:.85;

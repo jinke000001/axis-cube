@@ -419,15 +419,17 @@ export default function ShowcaseHeroApp({
                   <div className="cd-hero-copy">
                     <div className="cd-hero-badges">
                       <span className="cd-hero-pill is-accent">
-                        ● 竞速 · {(status.duration ?? 0).toFixed(2)}s
+                        {(status.duration ?? 0) > 0
+                          ? `● 竞速 · ${status.duration!.toFixed(2)}s`
+                          : "● 竞速 · 载入中"}
                       </span>
                       <span className="cd-hero-pill">CAD X-RAY 透视切镜</span>
                       <span className="cd-hero-pill">物理限速连贯动作</span>
-                      <span className="cd-hero-pill">三点真实承托 · 零穿模</span>
+                      <span className="cd-hero-pill">三点真实承托</span>
                     </div>
                     <h2>YOU CAN SEE EVERY TURN // 极速复原，拆解每一记指尖拨层</h2>
                     <p>
-                      纯黑画布下以工程 X-Ray 透视双臂灵巧手与魔方内部结构，硬切直入约 5 秒全速复原。随时切换至分步教学原速。
+                      纯黑画布下以工程 X-Ray 透视双臂灵巧手与魔方内部结构，硬切直入竞速全速复原。随时切换至分步教学原速。
                     </p>
                   </div>
                   <div className="cd-hero-actions">

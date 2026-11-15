@@ -38,7 +38,7 @@ const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function N
   const element=host.current;if(!element)return;
   let view:PaletteView;
   try{view=new PaletteView(element);view.renderer.domElement.style.width='100%';view.renderer.domElement.style.height='100%';}catch{const error='这台设备暂时无法显示三维画面。识别图与原表仍可查看。';setFailure(error);latest.current.onStatus({ready:false,playing:false,completed:0,active:0,phase:'三维不可用',finger:'',instruction:'',error});return;}
-  let selected:Source=latest.current.formula,selectedStage=latest.current.formula.case.stage,personal=false,empty=false,sourceKey="",baseProgram:FingerProgram|undefined,program:FingerProgram|undefined,states:string[]=[],personalSubstages:ExplainableSubstage[]=[],focusEnabled=!!latest.current.focusTarget,currentPlaybackMode:StagePlaybackMode=latest.current.playbackMode??'teaching',heroModeNow=!!latest.current.heroMode,autoPlayNow=!!latest.current.autoPlay,xrayModeNow=!!latest.current.xrayMode,orthoCutNow:StageOrthoCut=latest.current.orthoCut??'off',time=0,playing=false,loaded=false,disposed=false,dirty=true,last=performance.now(),frameId=0,generation=0,renderCount=0,lastEmit=0,error='',viewName:'solver'|'side'|'back'='solver',fittedFront=false,fittedLeft=false,fittedForwardTop=false,fittedMiddleWhole=false,fittedMiddleTip=false,fittedRing=false,fittedLower=false,fittedBack:false|'upper'|'lower'=false;
+  let selected:Source=latest.current.formula,selectedStage=latest.current.formula.case.stage,personal=false,empty=false,sourceKey="",baseProgram:FingerProgram|undefined,program:FingerProgram|undefined,states:string[]=[],personalSubstages:ExplainableSubstage[]=[],focusEnabled=!!latest.current.focusTarget,currentPlaybackMode:StagePlaybackMode=latest.current.playbackMode??'teaching',heroModeNow=!!latest.current.heroMode,autoPlayNow=!!latest.current.autoPlay,xrayModeNow=!!latest.current.xrayMode,orthoCutNow:StageOrthoCut=latest.current.orthoCut??'off',time=0,playing=false,loaded=false,disposed=false,dirty=true,last=performance.now(),frameId=0,generation=0,renderCount=0,lastEmit=0,error='',viewName:'solver'|'side'|'back'='solver',lastFitAspect=-1,fittedFront=false,fittedLeft=false,fittedForwardTop=false,fittedMiddleWhole=false,fittedMiddleTip=false,fittedRing=false,fittedLower=false,fittedBack:false|'upper'|'lower'=false;
   let playbackSpeed=latest.current.speed,playbackLoop:number|null=null,playbackLoopMode:StageLoopMode=latest.current.loopMode??'off',playbackFollowMode:StageFollowMode=latest.current.followMode??'off',autoCamera=!!latest.current.autoCamera,lastAutoStep=-1,loopCycles=0,lastDelta=0,stopTarget:number|null=null;
   const competitionCache=new Map<string,FingerProgram>();
   const getCachedCompetition=(src:FingerProgram|undefined,key:string,own:boolean,precompiled?:FingerProgram):FingerProgram|undefined=>{
@@ -67,18 +67,57 @@ const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function N
    }
   };
   const fitNormal=()=>{
+   const aspect=element.clientWidth>0&&element.clientHeight>0?element.clientWidth/element.clientHeight:(view.camera.aspect||1);
+   if(Math.abs(aspect-view.camera.aspect)>1e-4){view.camera.aspect=aspect;view.camera.updateProjectionMatrix();}
    if(orthoCutNow!=='off'){view.setOrthoCut(orthoCutNow);return;}
    if(fittedFront||fittedLeft||fittedForwardTop||fittedMiddleWhole||fittedMiddleTip||fittedRing||fittedLower||fittedBack){fit();return;}
    // Fit the hand/cube workspace only on a real resize or preset change.
    // User orbit/zoom and document scrolling keep their camera unchanged.
+   const portraitHero=heroModeNow&&aspect<.9&&viewName==='solver';
+   const portraitNarrow=!heroModeNow&&aspect<.72&&viewName==='solver';
+   if(portraitHero||portraitNarrow){
+    if(Math.abs(aspect-lastFitAspect)>1e-3){
+     lastFitAspect=aspect;
+     const clampedAspect=Math.max(.38,aspect);
+     const portraitFov=portraitHero?33:36;
+     const targetSpan=portraitHero?.72:.44;
+     const baseDistance=portraitHero?.592:.719;
+     const requiredDistance=Math.max(baseDistance,targetSpan/(2*Math.tan((portraitFov*Math.PI)/360)*clampedAspect));
+     const offset=view.camera.position.clone().sub(view.controls.target);
+     if(offset.lengthSq()<1e-8)offset.set(.04,.28,.52);
+     offset.setLength(requiredDistance);
+     view.camera.position.copy(view.controls.target).add(offset);
+     view.camera.fov=portraitFov;
+     view.camera.updateProjectionMatrix();
+     view.controls.update();
+    }
+    return;
+   }
+   if(lastFitAspect>0&&lastFitAspect<.9&&aspect>=.9&&viewName==='solver'){
+    lastFitAspect=aspect;
+    if(heroModeNow){view.camera.position.set(.09,.65,.50);view.controls.target.set(0,.35,0);}
+    else{view.camera.position.set(.145,.605,.36);view.controls.target.set(0,.355,0);}
+    view.controls.update();
+   }else{
+    lastFitAspect=aspect;
+   }
    const distance=view.camera.position.distanceTo(view.controls.target);
-   const span=heroModeNow?(view.camera.aspect<.78?.34:.32):.28;
-   view.camera.fov=Math.max(34,2*Math.atan(span/(2*distance*view.camera.aspect))*180/Math.PI);
+   const span=heroModeNow?.32:.28;
+   view.camera.fov=Math.max(34,2*Math.atan(span/(2*distance*aspect))*180/Math.PI);
    view.camera.updateProjectionMatrix();
   };
   const applyView=(name:'solver'|'side'|'back')=>{
-   viewName=name;fittedFront=false;fittedLeft=false;fittedForwardTop=false;fittedMiddleWhole=false;fittedMiddleTip=false;fittedRing=false;fittedLower=false;fittedBack=false;view.camera.fov=36;view.camera.updateProjectionMatrix();view.reset(name==='solver'?'front':name==='back'?'rear':'side');
-   if(name==='solver'){if(heroModeNow){view.camera.position.set(.09,.65,.50);view.controls.target.set(0,.35,0);}else{view.camera.position.set(.145,.605,.36);view.controls.target.set(0,.355,0);}view.controls.update();}
+   viewName=name;lastFitAspect=-1;fittedFront=false;fittedLeft=false;fittedForwardTop=false;fittedMiddleWhole=false;fittedMiddleTip=false;fittedRing=false;fittedLower=false;fittedBack=false;view.camera.fov=36;view.camera.updateProjectionMatrix();view.reset(name==='solver'?'front':name==='back'?'rear':'side');
+   const aspect=element.clientWidth>0&&element.clientHeight>0?element.clientWidth/element.clientHeight:(view.camera.aspect||1);
+   if(name==='solver'){
+    if(heroModeNow){
+     if(aspect<.9){view.camera.position.set(.04,.595,.52);view.controls.target.set(0,.315,0);}
+     else{view.camera.position.set(.09,.65,.50);view.controls.target.set(0,.35,0);}
+    }else{
+     view.camera.position.set(.145,.605,.36);view.controls.target.set(0,.355,0);
+    }
+    view.controls.update();
+   }
    if(name==='back'){view.camera.position.set(.16,.49,-.34);view.controls.target.set(0,.355,0);view.controls.update();}
    if(name==='back'&&selected.steps.some(s=>s.move.kind==='slice'||s.move.face==='D')){view.camera.position.set(.16,.22,-.32);view.controls.target.set(0,.33,0);view.controls.update();}
    if(name==='back'&&program?.steps.some(s=>s.move.kind==='slice'&&s.move.notation==='M')){fittedMiddleWhole=true;view.camera.position.set(.10,.24,-.34);view.controls.target.set(0,.33,0);view.controls.update();}
