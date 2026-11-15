@@ -693,7 +693,7 @@ export default function ExhibitionApp() {
                       aria-pressed={heroShowcase === "solve-54"}
                       onClick={() => setHeroShowcase("solve-54")}
                     >
-                      5秒全复原 · 54步
+                      全复原 · 54步
                     </button>
                     <button
                       type="button"
@@ -708,11 +708,11 @@ export default function ExhibitionApp() {
                 <div className="cd-hero-bottom">
                   <div className="cd-hero-copy">
                     <div className="cd-hero-badges">
-                      <span className="cd-hero-pill is-accent">竞速 约5秒 · {(status.duration ?? 0).toFixed(2)}s</span>
+                      <span className="cd-hero-pill is-accent">竞速 · {(status.duration ?? 0).toFixed(2)}s</span>
                       <span className="cd-hero-pill">11+ TPS 职业节拍</span>
                       <span className="cd-hero-pill">三点真实承托 · 零穿模</span>
                     </div>
-                    <h2>5 秒极速复原，也能拆解每一记指尖拨层</h2>
+                    <h2>极速复原，也能拆解每一记指尖拨层</h2>
                     <p>
                       白色灵巧手驱动 121 套 CFOP 标准算法与六面实拍解算。在职业竞速连拨与教学原速之间随时切换。
                     </p>
@@ -872,7 +872,7 @@ export default function ExhibitionApp() {
                   aria-pressed={playbackMode === "competition"}
                   onClick={() => switchPlaybackMode("competition")}
                 >
-                  竞速 约5秒
+                  竞速
                 </button>
                 {playbackMode === "competition" && (
                   <span className="cd-competition-duration" aria-label="当前竞速实测时长">
