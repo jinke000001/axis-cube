@@ -3,30 +3,36 @@ import{openingView}from'./opening-view';
 import{teachingWording as motionWording}from'./teaching-wording';
 import{forwardRef,useEffect,useLayoutEffect,useImperativeHandle,useRef,useState}from'react';
 import{Group,Quaternion}from'three';
-import{snapshots,DEFAULT_PALETTE}from'../core/cube';
-import{buildExplainableSubstages,type ExplainableSubstage}from'../core/cfop-case-matcher';
+import{DEFAULT_PALETTE}from'../core/cube';
+import type{ExplainableSubstage}from'../core/cfop-case-matcher';
 import type{DemonstratorHandle,FormulaRecord}from'../demonstrator/types';
 import type{TeachingStageProps as BaseProps}from'../demonstrator/TeachingStage';
 import type{RestoreSource}from'../wuji-solve-v1/input';
 import type{CubeFocusMode}from'../scene/cube-model';
+import type{FingerProgram}from'../scene/finger-program';
+import{sourceBoundary}from'../scene/playback-boundary';
+import{WujiSampleView}from'../wuji-samples/view';
 export type StageLoopMode='off'|'group'|'step'|'all';
 export type StageFollowMode='off'|'step'|'group';
 export type StagePlaybackMode='teaching'|'competition';
 export type StageOrthoCut='off'|'front'|'top'|'side';
-interface TeachingStageProps extends BaseProps{personal:boolean;restore:RestoreSource|null;onView?:(view:'solver'|'side'|'back')=>void;loopMode?:StageLoopMode;followMode?:StageFollowMode;focusTarget?:boolean;autoCamera?:boolean;playbackMode?:StagePlaybackMode;heroMode?:boolean;autoPlay?:boolean;xrayMode?:boolean;explodedAmount?:number;orthoCut?:StageOrthoCut;}
+export interface StageRestoreSource extends RestoreSource{competitionProgram?:FingerProgram;substages?:ExplainableSubstage[];}
+interface TeachingStageProps extends BaseProps{personal:boolean;restore:StageRestoreSource|null;onView?:(view:'solver'|'side'|'back')=>void;loopMode?:StageLoopMode;followMode?:StageFollowMode;focusTarget?:boolean;autoCamera?:boolean;playbackMode?:StagePlaybackMode;heroMode?:boolean;autoPlay?:boolean;xrayMode?:boolean;explodedAmount?:number;orthoCut?:StageOrthoCut;}
 type Source=Pick<FormulaRecord,'id'|'steps'|'groups'|'initialState'>;
 class PaletteView extends WujiSampleView{}
-import type{FingerProgram}from'../scene/finger-program';
-import{compileCompetitionProgram}from'../scene/finger-cadence';
-import{WujiSampleView}from'../wuji-samples/view';
-import{isDemonstrationAvailable}from'./availability';
-import{createApprovedProgram,sourceBoundary}from'./program';
-interface Runtime extends DemonstratorHandle{select(f:FormulaRecord,personal:boolean,restore:RestoreSource|null):void;ghost(v:boolean):void;setFocusEnabled(enabled:boolean):void;setAutoCamera(v:boolean):void;setPlaybackMode(mode:StagePlaybackMode):void;setHeroMode(hero:boolean,autoPlay:boolean):void;setXrayMode(enabled:boolean):void;setExploded(amount:number):void;setOrthoCut(cut:StageOrthoCut):void;dispose():void;setPlaybackOptions(speed:number,loopGroup:number|null,loopMode?:StageLoopMode,followMode?:StageFollowMode):void;}
+const cfopAvailabilityCache=new Map<string,boolean>();
+let cfopStagePromise:Promise<typeof import('./cfop-stage-loader')>|null=null;
+const loadCfopStage=()=>cfopStagePromise??=(import('./cfop-stage-loader'));
+let cadencePromise:Promise<typeof import('../scene/finger-cadence')>|null=null;
+const loadCadence=()=>cadencePromise??=(import('../scene/finger-cadence'));
+let matcherPromise:Promise<typeof import('../core/cfop-case-matcher')>|null=null;
+const loadMatcher=()=>matcherPromise??=(import('../core/cfop-case-matcher'));
+interface Runtime extends DemonstratorHandle{select(f:FormulaRecord,personal:boolean,restore:StageRestoreSource|null):void;ghost(v:boolean):void;setFocusEnabled(enabled:boolean):void;setAutoCamera(v:boolean):void;setPlaybackMode(mode:StagePlaybackMode):void;setHeroMode(hero:boolean,autoPlay:boolean):void;setXrayMode(enabled:boolean):void;setExploded(amount:number):void;setOrthoCut(cut:StageOrthoCut):void;dispose():void;setPlaybackOptions(speed:number,loopGroup:number|null,loopMode?:StageLoopMode,followMode?:StageFollowMode):void;}
 const fingerNames=['','拇指','食指','中指','无名指','小指'];
 const phaseNames:Record<string,string>={TRANSFER:'换握',CONTACT:'接触',TURN:'转层',RELEASE:'释放',HOLD:'稳持',APPROACH:'接近',PREPARE:'准备'};
 const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function NewHandStage(props,ref){
  const host=useRef<HTMLDivElement>(null),runtime=useRef<Runtime|null>(null),latest=useRef(props);latest.current=props;
- const[ready,setReady]=useState(false),[failure,setFailure]=useState('');
+ const[ready,setReady]=useState(false),[failure,setFailure]=useState(''),[stageAvailable,setStageAvailable]=useState(true);
  useImperativeHandle(ref,()=>({play:()=>runtime.current?.play(),pause:()=>runtime.current?.pause(),seek:i=>runtime.current?.seek(i),seekTime:t=>runtime.current?.seekTime?.(t),resetView:()=>runtime.current?.resetView(),setView:v=>runtime.current?.setView(v)}),[]);
  useEffect(()=>{
   const element=host.current;if(!element)return;
@@ -35,15 +41,14 @@ const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function N
   let selected:Source=latest.current.formula,selectedStage=latest.current.formula.case.stage,personal=false,empty=false,sourceKey="",baseProgram:FingerProgram|undefined,program:FingerProgram|undefined,states:string[]=[],personalSubstages:ExplainableSubstage[]=[],focusEnabled=!!latest.current.focusTarget,currentPlaybackMode:StagePlaybackMode=latest.current.playbackMode??'teaching',heroModeNow=!!latest.current.heroMode,autoPlayNow=!!latest.current.autoPlay,xrayModeNow=!!latest.current.xrayMode,orthoCutNow:StageOrthoCut=latest.current.orthoCut??'off',time=0,playing=false,loaded=false,disposed=false,dirty=true,last=performance.now(),frameId=0,generation=0,renderCount=0,lastEmit=0,error='',viewName:'solver'|'side'|'back'='solver',fittedFront=false,fittedLeft=false,fittedForwardTop=false,fittedMiddleWhole=false,fittedMiddleTip=false,fittedRing=false,fittedLower=false,fittedBack:false|'upper'|'lower'=false;
   let playbackSpeed=latest.current.speed,playbackLoop:number|null=null,playbackLoopMode:StageLoopMode=latest.current.loopMode??'off',playbackFollowMode:StageFollowMode=latest.current.followMode??'off',autoCamera=!!latest.current.autoCamera,lastAutoStep=-1,loopCycles=0,lastDelta=0,stopTarget:number|null=null;
   const competitionCache=new Map<string,FingerProgram>();
-  const resolveCompetitionProgram=(src:FingerProgram|undefined,key:string,own:boolean):FingerProgram|undefined=>{
+  const getCachedCompetition=(src:FingerProgram|undefined,key:string,own:boolean,precompiled?:FingerProgram):FingerProgram|undefined=>{
    if(!src)return undefined;
    const cKey=`${own?'personal':'cfop'}:${key}`;
-   let comp=competitionCache.get(cKey);
-   if(!comp){comp=compileCompetitionProgram(src,{personal:own});competitionCache.set(cKey,comp);}
-   return comp;
+   if(precompiled){competitionCache.set(cKey,precompiled);return precompiled;}
+   return competitionCache.get(cKey);
   };
   const cache=new Map<string,{key:string,time:number,view:'solver'|'side'|'back',camera:number[],target:number[],fov:number,loop:number|null}>();
-  const available=()=>!empty&&(personal||isDemonstrationAvailable(selected.id));
+  const available=()=>!empty&&(personal||(cfopAvailabilityCache.get(selected.id)??true));
   const canPlay=()=>loaded&&!!program&&!error&&available();
   const currentFrame=()=>program?.sample(time);
   const emit=(force=false)=>{
@@ -183,15 +188,42 @@ const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function N
    select(f,own,restore){
     const key=own?(restore?.key??'empty'):f.id;if(sourceKey===key&&personal===own)return;
     if(sourceKey)cache.set(personal?'personal':'cfop',{key:sourceKey,time,view:viewName,camera:view.camera.position.toArray(),target:view.controls.target.toArray(),fov:view.camera.fov,loop:playbackLoop});
-    generation++;personal=own;empty=own&&!restore;sourceKey=key;selected=own&&restore?restore:f;selectedStage=f.case.stage;view.palette=own&&restore?restore.palette:DEFAULT_PALETTE;
+    const gen=++generation;personal=own;empty=own&&!restore;sourceKey=key;selected=own&&restore?restore:f;selectedStage=f.case.stage;view.palette=own&&restore?restore.palette:DEFAULT_PALETTE;
     view.cube.root.visible=false;time=0;playing=false;stopTarget=null;lastAutoStep=-1;playbackLoop=null;loopCycles=0;last=performance.now();baseProgram=undefined;program=undefined;states=[];personalSubstages=[];error='';handsVisible(false);dirty=true;
-    try{if(own&&restore){baseProgram=restore.program;states=[...restore.states];personalSubstages=buildExplainableSubstages(restore.states,restore.steps.map(s=>s.move),restore.session.phases,restore.palette);}else if(!own&&isDemonstrationAvailable(f.id)){baseProgram=createApprovedProgram(f.id);if(baseProgram.steps.length!==f.steps.length||baseProgram.steps.some((s,i)=>JSON.stringify(s.move)!==JSON.stringify(f.steps[i].move)))throw new Error('原表步骤与动作不一致');states=snapshots(f.initialState,f.steps.map(s=>s.move));}
-     program=currentPlaybackMode==='competition'?resolveCompetitionProgram(baseProgram,key,own):baseProgram;
-    }
-    catch{baseProgram=undefined;program=undefined;error='动作资料未能加载，已停止机械播放；输入资料保留。';}
     const saved=cache.get(own?'personal':'cfop');applyView(own||heroModeNow?'solver':openingView(f));
-    if(!heroModeNow&&saved?.key===key){time=saved.time;playbackLoop=null;applyView(saved.view);view.camera.position.fromArray(saved.camera);view.controls.target.fromArray(saved.target);view.camera.fov=saved.fov;view.camera.updateProjectionMatrix();view.controls.update();}
-    if(autoPlayNow&&canPlay()){playing=true;last=performance.now();}
+    if(own&&restore){
+     setStageAvailable(true);
+     baseProgram=restore.program;states=[...restore.states];
+     if(restore.substages){personalSubstages=restore.substages;}
+     else{void loadMatcher().then(m=>{if(disposed||gen!==generation)return;personalSubstages=m.buildExplainableSubstages(restore.states,restore.steps.map(s=>s.move),restore.session.phases,restore.palette);dirty=true;wake();}).catch(()=>{});}
+     if(currentPlaybackMode==='competition'){
+      const cached=getCachedCompetition(baseProgram,key,true,restore.competitionProgram);
+      if(cached){program=cached;}
+      else{void loadCadence().then(mod=>{if(disposed||gen!==generation||currentPlaybackMode!=='competition'||!baseProgram)return;const comp=mod.compileCompetitionProgram(baseProgram,{personal:true});competitionCache.set(`personal:${key}`,comp);program=comp;if(autoPlayNow&&canPlay()){playing=true;last=performance.now();}dirty=true;wake();emit(true);}).catch(()=>{if(!disposed&&gen===generation){error='动作资料未能加载，已停止机械播放；输入资料保留。';dirty=true;emit(true);}});}
+     }else{program=baseProgram;}
+     if(!heroModeNow&&saved?.key===key){time=saved.time;playbackLoop=null;applyView(saved.view);view.camera.position.fromArray(saved.camera);view.controls.target.fromArray(saved.target);view.camera.fov=saved.fov;view.camera.updateProjectionMatrix();view.controls.update();}
+     if(autoPlayNow&&canPlay()){playing=true;last=performance.now();}
+    }else if(own){
+     setStageAvailable(false);
+    }else{
+     const cachedAvail=cfopAvailabilityCache.get(f.id);if(cachedAvail!==undefined)setStageAvailable(cachedAvail);
+     void loadCfopStage().then(async loader=>{
+      if(disposed||gen!==generation)return;
+      const res=loader.loadCfopStageProgram(f);
+      cfopAvailabilityCache.set(f.id,res.available);setStageAvailable(res.available);
+      if(!res.available){baseProgram=undefined;program=undefined;dirty=true;wake();emit(true);return;}
+      baseProgram=res.baseProgram;states=res.states;
+      if(currentPlaybackMode==='competition'){
+       let comp=getCachedCompetition(baseProgram,key,false);
+       if(!comp){const cadence=await loadCadence();if(disposed||gen!==generation)return;comp=cadence.compileCompetitionProgram(baseProgram!,{personal:false});competitionCache.set(`cfop:${key}`,comp);}
+       program=currentPlaybackMode==='competition'?comp:baseProgram;
+      }else{program=baseProgram;}
+      applyView(heroModeNow?'solver':openingView(f));
+      if(!heroModeNow&&saved?.key===key){time=saved.time;playbackLoop=null;applyView(saved.view);view.camera.position.fromArray(saved.camera);view.controls.target.fromArray(saved.target);view.camera.fov=saved.fov;view.camera.updateProjectionMatrix();view.controls.update();}
+      if(autoPlayNow&&canPlay()){playing=true;last=performance.now();}
+      dirty=true;wake();emit(true);
+     }).catch(()=>{if(!disposed&&gen===generation){baseProgram=undefined;program=undefined;error='动作资料未能加载，已停止机械播放；输入资料保留。';dirty=true;emit(true);}});
+    }
     wake();emit(true);
    },
    play(){if(!canPlay()||!program)return;const loopRange=activeLoopRange();if(loopRange&&(time<loopRange.start||time>=loopRange.end))time=loopRange.start;else if(time>=program.duration)time=0;stopTarget=computeStopTarget();playing=true;last=performance.now();checkAutoCamera();wake();emit(true);},
@@ -202,11 +234,28 @@ const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function N
    setPlaybackMode(mode){
     if(mode===currentPlaybackMode)return;
     advanceTo(performance.now());
-    const oldProg=program,oldFrame=currentFrame(),curStep=oldFrame?oldFrame.index:0;
+    const gen=generation,oldProg=program,oldFrame=currentFrame(),curStep=oldFrame?oldFrame.index:0;
     const oldStart=oldProg?sourceBoundary(oldProg,curStep):0,oldEnd=oldProg?sourceBoundary(oldProg,curStep+1):0;
     const stepFrac=oldProg&&oldFrame?.complete?1:oldEnd>oldStart?Math.min(1,Math.max(0,(time-oldStart)/(oldEnd-oldStart))):0;
     currentPlaybackMode=mode;
-    program=mode==='competition'?resolveCompetitionProgram(baseProgram,sourceKey,personal):baseProgram;
+    if(mode==='competition'){
+     const cached=getCachedCompetition(baseProgram,sourceKey,personal);
+     if(cached){program=cached;}
+     else{
+      program=baseProgram;
+      if(baseProgram){
+       void loadCadence().then(mod=>{
+        if(disposed||gen!==generation||currentPlaybackMode!=='competition'||!baseProgram)return;
+        const comp=mod.compileCompetitionProgram(baseProgram,{personal});
+        competitionCache.set(`${personal?'personal':'cfop'}:${sourceKey}`,comp);
+        program=comp;
+        if(oldFrame?.complete||curStep>=comp.steps.length)time=comp.duration;
+        else{const ns=sourceBoundary(comp,curStep),ne=sourceBoundary(comp,curStep+1);time=ns+stepFrac*Math.max(0,ne-ns);}
+        dirty=true;wake();emit(true);
+       }).catch(()=>{});
+      }
+     }
+    }else{program=baseProgram;}
     if(program){
      if(oldFrame?.complete||curStep>=program.steps.length)time=program.duration;
      else{const ns=sourceBoundary(program,curStep),ne=sourceBoundary(program,curStep+1);time=ns+stepFrac*Math.max(0,ne-ns);}
@@ -252,7 +301,7 @@ const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function N
  useEffect(()=>{runtime.current?.setAutoCamera(!!props.autoCamera);},[props.autoCamera]);
  return(
   <div ref={host} className="cfop-teaching-stage" style={{position:'absolute',inset:0,overflow:'hidden'}}>
-   {!ready&&!failure&&(props.personal?!!props.restore:isDemonstrationAvailable(props.formula.id))&&(
+   {!ready&&!failure&&(props.personal?(!!props.restore||!!props.heroMode):stageAvailable)&&(
     <div role="status" className="cfop-stage-message cfop-stage-preload" style={{position:'absolute',inset:0,display:'grid',placeItems:'center',pointerEvents:'none',color:'#b9ccd7'}}>
      <div className="cfop-preload-card">
       <div className="cfop-preload-emblem" aria-hidden="true">

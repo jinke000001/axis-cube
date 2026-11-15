@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { Component, type PropsWithChildren } from "react";
-import DemonstratorApp from "./ExhibitionApp";
+import DemonstratorApp from "./AppShell";
 class RecoveryBoundary extends Component<
   PropsWithChildren,
   { failed: boolean }

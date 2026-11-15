@@ -51,18 +51,14 @@ import type {
   DemonstratorStatus,
   FormulaRecord,
 } from "../demonstrator/types";
-import "../style.css";
-import "../demonstrator/demonstrator.css";
-import '../wuji-exhibition-u8-r1/solve.css';
-import './mobile-capture.css';
 import { useRestore } from '../wuji-solve-u9-r1/use-restore';
 import{exportSession}from'../core/session';
-import { getShowcaseRestoreSource, getShowcaseSolveSession } from "./showcase-presets";
 import { describeStepMove } from "./step-descriptions";
 
 const LazySolveCapture = lazy(() =>
   import("../wuji-solve-v1/Capture").then((m) => ({ default: m.SolveCapture })),
 );
+const LazyXrayPostprocess = lazy(() => import("./XrayPostprocess"));
 
 type LearningStatus = "favorite" | "learning" | "mastered";
 const LEARNING_PROGRESS_KEY = "axis.cfop-learning-progress.v1";
@@ -159,7 +155,11 @@ function Details({ formula }: { formula: FormulaRecord }) {
   );
 }
 
-export default function ExhibitionApp() {
+export default function ExhibitionApp({
+  onReopenHero,
+}: {
+  onReopenHero?: () => void;
+} = {}) {
   const { formula, retired, missing, personal } = useFormulaRoute();
   const { flow, state: restore } = useRestore(personal);
   const importFile = useRef<HTMLInputElement>(null);
@@ -204,51 +204,9 @@ export default function ExhibitionApp() {
   }, [prefersReducedMotion]);
   const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
   const stepsListRef = useRef<HTMLDivElement>(null);
-  const [heroOpen, setHeroOpen] = useState(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("hero") === "0") return false;
-    if (params.get("hero") === "1") return true;
-    const p = window.location.pathname;
-    const isHome = p === "/" || p === "" || p.endsWith("/index.html");
-    if (!isHome) return false;
-    try {
-      return window.sessionStorage.getItem("axis.hero.seen.v12") !== "1";
-    } catch {
-      return true;
-    }
-  });
-  const [heroShowcase, setHeroShowcase] = useState<"gan-pll-08" | "solve-54" | "gan-pll-21">("solve-54");
-  const [heroCutPhase, setHeroCutPhase] = useState<
-    "black" | "xray-front" | "xray-top-exploded" | "xray-side" | "solve"
-  >(() => {
-    const pinned = new URLSearchParams(window.location.search).get("heroCut");
-    if (
-      pinned === "black" ||
-      pinned === "xray-front" ||
-      pinned === "xray-top-exploded" ||
-      pinned === "xray-side" ||
-      pinned === "solve"
-    ) {
-      return pinned;
-    }
-    return prefersReducedMotion ? "solve" : "black";
-  });
-  const [heroFlash, setHeroFlash] = useState(false);
-  const [heroSeqRun, setHeroSeqRun] = useState(0);
-  const closeHero = useCallback(() => {
-    try {
-      window.sessionStorage.setItem("axis.hero.seen.v12", "1");
-    } catch {
-      // ignore storage errors
-    }
-    setHeroFlash(false);
-    setHeroOpen(false);
-  }, []);
   const reopenHero = useCallback(() => {
-    setHeroCutPhase(prefersReducedMotion ? "solve" : "black");
-    setHeroSeqRun((n) => n + 1);
-    setHeroOpen(true);
-  }, [prefersReducedMotion]);
+    onReopenHero?.();
+  }, [onReopenHero]);
   const [undoHint, setUndoHint] = useState("");
   const [view, setView] = useState<"solver" | "side" | "back">(()=>openingView(formula));
   const [routeNotice, setRouteNotice] = useState(
@@ -328,7 +286,6 @@ export default function ExhibitionApp() {
   const choose = (item: CFOPCase, variant?: number) => {
     const selectedVariant = variant ?? getCaseFormulas(item.id).find(record => isDemonstrationAvailable(record.id))?.variant ?? 0;
     stage.current?.pause();
-    setHeroOpen(false);
     setLoopGroup(null);
     setLoopMode("off");
     setUndoHint("");
@@ -442,7 +399,6 @@ export default function ExhibitionApp() {
   useEffect(()=>{stage.current?.pause();setLoopGroup(null);setLoopMode("off");setUndoHint("");setDrawer(null);if(!personal)flow.closeCapture();document.title=personal?'还原我的魔方 · AXIS':document.title;},[personal,flow]);
   const modeTo=(own:boolean)=>{
     stage.current?.pause();
-    closeHero();
     navigate(own?'/solve':formulaHref(formula.case.id,formula.variant));
   };
   const stepBackward = useCallback(() => {
@@ -504,125 +460,13 @@ export default function ExhibitionApp() {
   const currentCaseStatus = learningProgress[formula.case.id];
   const loadSampleSolve = useCallback(async () => {
     stage.current?.pause();
+    const { getShowcaseSolveSession } = await import("./showcase-presets");
     const session = getShowcaseSolveSession();
     const file = new File([JSON.stringify(session)], "axis-54-solve.json", {
       type: "application/json",
     });
     await flow.importSession(file);
   }, [flow]);
-  const heroFormula = useMemo(() => {
-    const targetId = heroShowcase === "gan-pll-21" ? "gan-pll-21" : "gan-pll-08";
-    return getCaseFormulas(targetId)[0] ?? formula;
-  }, [heroShowcase, formula]);
-  const heroRestoreSource = useMemo(
-    () => (heroOpen && heroShowcase === "solve-54" ? getShowcaseRestoreSource() : null),
-    [heroOpen, heroShowcase],
-  );
-  const stageFormula = heroOpen ? heroFormula : formula;
-  const stagePersonal = heroOpen ? heroShowcase === "solve-54" : personal;
-  const stageRestore = heroOpen
-    ? heroShowcase === "solve-54"
-      ? heroRestoreSource
-      : null
-    : restore.source;
-  const stagePlaybackMode: StagePlaybackMode = heroOpen ? "competition" : playbackMode;
-  useEffect(() => {
-    if (!heroOpen) {
-      setHeroFlash(false);
-      return;
-    }
-    const pinned = new URLSearchParams(window.location.search).get("heroCut");
-    if (
-      heroSeqRun === 0 &&
-      (pinned === "black" ||
-        pinned === "xray-front" ||
-        pinned === "xray-top-exploded" ||
-        pinned === "xray-side" ||
-        pinned === "solve")
-    ) {
-      setHeroCutPhase(pinned);
-      return;
-    }
-    if (prefersReducedMotion) {
-      setHeroCutPhase("solve");
-      setHeroFlash(false);
-      try {
-        window.sessionStorage.setItem("axis.hero.seen.v12", "1");
-      } catch {
-        // ignore storage errors
-      }
-      return;
-    }
-    setHeroCutPhase("black");
-    setHeroFlash(false);
-    const timers: number[] = [];
-    const pulseFlash = () => {
-      setHeroFlash(true);
-      timers.push(window.setTimeout(() => setHeroFlash(false), 80));
-    };
-    // Hard cuts spaced 800ms apart (1.25 Hz, strictly < 3 Hz photosensitivity threshold)
-    timers.push(
-      window.setTimeout(() => {
-        pulseFlash();
-        setHeroCutPhase("xray-front");
-      }, 350),
-    );
-    timers.push(
-      window.setTimeout(() => {
-        pulseFlash();
-        setHeroCutPhase("xray-top-exploded");
-      }, 1150),
-    );
-    timers.push(
-      window.setTimeout(() => {
-        pulseFlash();
-        setHeroCutPhase("xray-side");
-      }, 1950),
-    );
-    timers.push(
-      window.setTimeout(() => {
-        setHeroFlash(false);
-        setHeroCutPhase("solve");
-        try {
-          window.sessionStorage.setItem("axis.hero.seen.v12", "1");
-        } catch {
-          // ignore storage errors
-        }
-        stage.current?.seek(0);
-        stage.current?.play();
-      }, 2750),
-    );
-    return () => {
-      timers.forEach((id) => window.clearTimeout(id));
-    };
-  }, [heroOpen, heroSeqRun, prefersReducedMotion]);
-  const effectiveXrayMode = heroOpen ? heroCutPhase !== "solve" : xrayMode;
-  const effectiveOrthoCut: "off" | "front" | "top" | "side" = heroOpen
-    ? heroCutPhase === "black" || heroCutPhase === "xray-front"
-      ? "front"
-      : heroCutPhase === "xray-top-exploded"
-        ? "top"
-        : heroCutPhase === "xray-side"
-          ? "side"
-          : "off"
-    : "off";
-  const effectiveExplodedAmount = heroOpen
-    ? heroCutPhase === "xray-top-exploded"
-      ? 0.88
-      : heroCutPhase === "xray-side"
-        ? 0.32
-        : 0
-    : 0;
-  const heroTelemetryLabel =
-    heroCutPhase === "black"
-      ? "INIT 00 // CAD-XRAY BOOT [00:00]"
-      : heroCutPhase === "xray-front"
-        ? "VIEW 01 // ORTHO FRONT [1:1] · X-RAY WIREFRAME"
-        : heroCutPhase === "xray-top-exploded"
-          ? "VIEW 02 // ORTHO TOP · EXPLODED ASSEMBLY [Δ=0.88]"
-          : heroCutPhase === "xray-side"
-            ? "VIEW 03 // ORTHO SIDE · CROSS-SECTION [Δ=0.32]"
-            : "LIVE 04 // PRO SPEED SOLVE · 54 STEPS";
   const switchPlaybackMode = (nextMode: StagePlaybackMode) => {
     setPlaybackMode(nextMode);
     if (nextMode === "competition") {
@@ -837,7 +681,7 @@ export default function ExhibitionApp() {
   );
 
   return (
-    <div className={`cd-app solve-app ${personal?"is-personal":""} ${heroOpen ? "is-hero" : ""}`}>
+    <div className={`cd-app solve-app ${personal ? "is-personal" : ""}`}>
       <header className="cd-header">
         <a
           href="/"
@@ -967,182 +811,35 @@ export default function ExhibitionApp() {
               </div>
             )}
             <div
-              className={`cd-viewport ${effectiveXrayMode ? "is-xray" : ""}`}
+              className={`cd-viewport ${xrayMode ? "is-xray" : ""}`}
               data-low-power={isLowPowerDevice ? "true" : "false"}
-              data-hero-phase={heroOpen ? heroCutPhase : "off"}
+              data-hero-phase="off"
             >
               <TeachingStage
                 ref={stage}
-                formula={stageFormula}
-                personal={stagePersonal}
-                restore={stageRestore}
+                formula={formula}
+                personal={personal}
+                restore={restore.source}
                 onView={setView}
                 speed={preferences.speed}
                 ghostHands={preferences.ghostHands}
                 loopGroup={loopGroup}
-                loopMode={heroOpen ? "all" : loopMode}
+                loopMode={loopMode}
                 followMode={followMode}
                 focusTarget={focusTarget}
                 autoCamera={autoCamera}
-                playbackMode={stagePlaybackMode}
-                heroMode={heroOpen}
-                autoPlay={heroOpen}
-                xrayMode={effectiveXrayMode}
-                explodedAmount={effectiveExplodedAmount}
-                orthoCut={effectiveOrthoCut}
+                playbackMode={playbackMode}
+                heroMode={false}
+                autoPlay={false}
+                xrayMode={xrayMode}
+                explodedAmount={0}
+                orthoCut="off"
                 onStatus={updateStatus}
               />
-              {effectiveXrayMode && !isLowPowerDevice && (
-                <div className="cd-xray-postprocess" aria-hidden="true">
-                  <span className="cd-xray-fringe" />
-                  <span className="cd-xray-grain" />
-                </div>
-              )}
-              {heroOpen && (
-                <div
-                  className={`cd-hero-overlay is-phase-${heroCutPhase} ${prefersReducedMotion ? "is-reduced-motion" : ""}`}
-                  role="region"
-                  aria-label="AXIS 竞速首秀展台"
-                  data-hero-cut={heroCutPhase}
-                >
-                  {heroCutPhase === "black" && (
-                    <div className="cd-hero-blackout" aria-hidden="true">
-                      <span className="cd-hero-blackout-code">AXIS // WUJI-HAND // CAD-XRAY [00:00]</span>
-                    </div>
-                  )}
-                  {heroFlash && !prefersReducedMotion && !isLowPowerDevice && (
-                    <div className="cd-hero-cut-flash" aria-hidden="true" />
-                  )}
-                  <div className="cd-hero-reticle" aria-hidden="true">
-                    <span className="cd-reticle-corner is-tl">+</span>
-                    <span className="cd-reticle-corner is-tr">+</span>
-                    <span className="cd-reticle-corner is-bl">+</span>
-                    <span className="cd-reticle-corner is-br">+</span>
-                  </div>
-                  <div className="cd-hero-top">
-                    <div className="cd-hero-brand">
-                      <span className="cd-brand-mark">A</span>
-                      <div>
-                        <strong>AXIS · 灵巧手魔方竞速展台</strong>
-                        <span>{heroTelemetryLabel}</span>
-                      </div>
-                    </div>
-                    <div className="cd-hero-top-controls">
-                      <div className="cd-hero-cuts" role="group" aria-label="正交透视机位切镜">
-                        <button
-                          type="button"
-                          className={heroCutPhase === "xray-front" ? "is-active" : ""}
-                          onClick={() => setHeroCutPhase("xray-front")}
-                        >
-                          正视 X-RAY
-                        </button>
-                        <button
-                          type="button"
-                          className={heroCutPhase === "xray-top-exploded" ? "is-active" : ""}
-                          onClick={() => setHeroCutPhase("xray-top-exploded")}
-                        >
-                          顶视爆炸
-                        </button>
-                        <button
-                          type="button"
-                          className={heroCutPhase === "xray-side" ? "is-active" : ""}
-                          onClick={() => setHeroCutPhase("xray-side")}
-                        >
-                          侧视剖面
-                        </button>
-                        <button
-                          type="button"
-                          className={heroCutPhase === "solve" ? "is-active" : ""}
-                          onClick={() => {
-                            setHeroCutPhase("solve");
-                            stage.current?.seek(0);
-                            stage.current?.play();
-                          }}
-                        >
-                          竞速实演
-                        </button>
-                      </div>
-                      <div className="cd-hero-Presets" role="group" aria-label="首秀演示切换">
-                        <button
-                          type="button"
-                          className={heroShowcase === "solve-54" ? "is-active" : ""}
-                          aria-pressed={heroShowcase === "solve-54"}
-                          onClick={() => {
-                            setHeroShowcase("solve-54");
-                            setHeroCutPhase("solve");
-                          }}
-                        >
-                          全复原 · 54步
-                        </button>
-                        <button
-                          type="button"
-                          className={heroShowcase === "gan-pll-08" ? "is-active" : ""}
-                          aria-pressed={heroShowcase === "gan-pll-08"}
-                          onClick={() => {
-                            setHeroShowcase("gan-pll-08");
-                            setHeroCutPhase("solve");
-                          }}
-                        >
-                          PLL 08 · T-Perm
-                        </button>
-                        <button
-                          type="button"
-                          className={heroShowcase === "gan-pll-21" ? "is-active" : ""}
-                          aria-pressed={heroShowcase === "gan-pll-21"}
-                          onClick={() => {
-                            setHeroShowcase("gan-pll-21");
-                            setHeroCutPhase("solve");
-                          }}
-                        >
-                          PLL 21 · Na-Perm
-                        </button>
-                      </div>
-                      <button
-                        type="button"
-                        className="cd-hero-skip"
-                        onClick={closeHero}
-                        aria-label="跳过片头直接开始探索"
-                      >
-                        跳过片头 →
-                      </button>
-                    </div>
-                  </div>
-                  <div className="cd-hero-bottom">
-                    <div className="cd-hero-copy">
-                      <div className="cd-hero-badges">
-                        <span className="cd-hero-pill is-accent">
-                          ● 竞速 · {(status.duration ?? 0).toFixed(2)}s
-                        </span>
-                        <span className="cd-hero-pill">CAD X-RAY 透视切镜</span>
-                        <span className="cd-hero-pill">物理限速连贯动作</span>
-                        <span className="cd-hero-pill">三点真实承托 · 零穿模</span>
-                      </div>
-                      <h2>YOU CAN SEE EVERY TURN // 极速复原，拆解每一记指尖拨层</h2>
-                      <p>
-                        纯黑画布下以工程 X-Ray 透视双臂灵巧手与魔方内部结构，硬切直入约 5 秒全速复原。随时切换至分步教学原速。
-                      </p>
-                    </div>
-                    <div className="cd-hero-actions">
-                      <button
-                        type="button"
-                        className="cd-hero-cta"
-                        onClick={closeHero}
-                      >
-                        开始探索
-                      </button>
-                      <button
-                        type="button"
-                        className="cd-hero-secondary"
-                        onClick={() => {
-                          closeHero();
-                          modeTo(true);
-                        }}
-                      >
-                        还原我的魔方 (/solve)
-                      </button>
-                    </div>
-                  </div>
-                </div>
+              {xrayMode && !isLowPowerDevice && (
+                <Suspense fallback={null}>
+                  <LazyXrayPostprocess />
+                </Suspense>
               )}
               {!personal && !demonstrationAvailable && (
                 <span className="cd-calibration-badge" role="status">
