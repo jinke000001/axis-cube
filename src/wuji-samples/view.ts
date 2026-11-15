@@ -1,4 +1,4 @@
-import { AmbientLight, ACESFilmicToneMapping, CircleGeometry, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, GridHelper, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, Quaternion, RingGeometry, Scene, Vector3, WebGLRenderer } from 'three';
+import { AmbientLight, ACESFilmicToneMapping, CircleGeometry, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, EdgesGeometry, GridHelper, Group, HemisphereLight, LineBasicMaterial, LineSegments, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, Quaternion, RingGeometry, Scene, Vector3, WebGLRenderer } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CubeModel, type CubeFocusMode } from '../scene/cube-model';
@@ -45,6 +45,11 @@ export class WujiSampleView {
   private materials:MeshStandardMaterial[]=[];
   private highlight=new Map<Side,Map<number,MeshStandardMaterial[]>>();
   private ghostEnabled=false;
+  private xrayEnabled=false;
+  private xrayLines:LineSegments[]=[];
+  private xrayPrimaryLineMat=new LineBasicMaterial({color:'#f2f7ff',transparent:true,opacity:.88,depthWrite:false});
+  private xrayFringeLineMat=new LineBasicMaterial({color:'#38e8ff',transparent:true,opacity:.28,depthWrite:false});
+  private xrayShellMat=new MeshBasicMaterial({color:'#05080d',transparent:true,opacity:.14,depthWrite:false});
   private contactGroup=new Group();
   private supportBadges:Group[]=[];
   private driveBadge=new Group();
@@ -58,13 +63,13 @@ export class WujiSampleView {
     this.renderer.toneMapping=ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.25;
     this.renderer.domElement.setAttribute('role','img');this.renderer.domElement.setAttribute('aria-label','真实早期白色机械手三维样片，可拖动查看');
     host.append(this.renderer.domElement);
-    this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.target.copy(CENTER);this.controls.enablePan=false;this.controls.enableDamping=false;this.controls.minDistance=.25;this.controls.maxDistance=1.8;this.controls.maxPolarAngle=Math.PI*.9;
+    this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.target.copy(CENTER);this.controls.enablePan=false;this.controls.enableDamping=false;this.controls.minDistance=.25;this.controls.maxDistance=2.4;this.controls.maxPolarAngle=Math.PI*.9;
     this.scene.add(new AmbientLight('#e2ebec',.6),new HemisphereLight('#dfeeff','#1b201e',2));
     for(const [idx,[color,intensity,position]] of ([['#fff3df',3,[.6,1,.7]],['#9dcde8',2,[-.6,.8,-.4]],['#ffffff',1,[0,.2,-.6]]] as const).entries()){const l=new DirectionalLight(color,intensity);l.position.set(position[0],position[1],position[2]);if(idx===0)this.keyLight=l;if(idx===1)this.rimLight=l;this.scene.add(l);}
     this.initContactIndicators();
     this.scene.add(this.cube.root,this.arms.left.root,this.arms.right.root,this.contactGroup);
-    this.floorMesh=new Mesh(new PlaneGeometry(4,4),new MeshStandardMaterial({color:'#10191d',metalness:.25,roughness:.65}));this.floorMesh.rotation.x=-Math.PI/2;this.floorMesh.position.y=.005;this.scene.add(this.floorMesh);
-    this.gridHelper=new GridHelper(2,30,'#28393e','#18282e');this.gridHelper.position.y=.006;this.scene.add(this.gridHelper);
+    this.floorMesh=new Mesh(new PlaneGeometry(4,4),new MeshStandardMaterial({color:'#020203',metalness:.15,roughness:.85}));this.floorMesh.rotation.x=-Math.PI/2;this.floorMesh.position.y=.005;this.scene.add(this.floorMesh);
+    this.gridHelper=new GridHelper(2,30,'#1f1f24','#0f0f13');this.gridHelper.position.y=.006;this.scene.add(this.gridHelper);
     this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(host);this.resize();this.reset('front');
   }
   private initContactIndicators() {
@@ -104,6 +109,89 @@ export class WujiSampleView {
         let p:Object3D|null=node;let digit=0;while(p){const m=p.name.match(/finger(\d)/);if(m){digit=+m[1];break;}p=p.parent;}
         for(const m of materials)if(m instanceof MeshStandardMaterial){this.materials.push(m);if(!perFinger.has(digit))perFinger.set(digit,[]);perFinger.get(digit)!.push(m);}});
     }
+    if(this.xrayEnabled)this.setXrayMode(true);
+  }
+  private ensureXrayEdges() {
+    const roots:Object3D[]=[this.cube.root,this.arms.left.root,this.arms.right.root];
+    if(this.model)roots.push(this.model);
+    for(const root of roots){
+      root.traverse(node=>{
+        if(!(node instanceof Mesh)||node.userData.__xrayBuilt)return;
+        node.userData.__xrayBuilt=true;
+        const isSticker=node.name.startsWith('sticker-');
+        const threshold=isSticker?15:24;
+        const edgesGeo=new EdgesGeometry(node.geometry,threshold);
+        const primary=new LineSegments(edgesGeo,this.xrayPrimaryLineMat);
+        primary.name='__xray_edges__';
+        primary.visible=this.xrayEnabled;
+        const fringe=new LineSegments(edgesGeo,this.xrayFringeLineMat);
+        fringe.name='__xray_fringe__';
+        fringe.scale.set(1.006,1.006,1.006);
+        fringe.visible=this.xrayEnabled;
+        node.add(primary,fringe);
+        this.xrayLines.push(primary,fringe);
+      });
+    }
+  }
+  setXrayMode(enabled:boolean) {
+    this.xrayEnabled=enabled;
+    if(enabled)this.ensureXrayEdges();
+    for(const line of this.xrayLines)line.visible=enabled;
+    for(const armSide of ['left','right'] as const){
+      this.arms[armSide].root.traverse(node=>{
+        if(!(node instanceof Mesh))return;
+        if(!node.userData.__origMat)node.userData.__origMat=node.material;
+        node.material=enabled?this.xrayShellMat:(node.userData.__origMat as Material);
+      });
+    }
+    this.cube.root.traverse(node=>{
+      if(!(node instanceof Mesh))return;
+      const isSticker=node.name.startsWith('sticker-');
+      if(!isSticker){
+        if(!node.userData.__origMat)node.userData.__origMat=node.material;
+        node.material=enabled?this.xrayShellMat:(node.userData.__origMat as Material);
+      }else if(node.material instanceof MeshStandardMaterial){
+        node.material.transparent=enabled;
+        node.material.opacity=enabled?.18:1;
+        node.material.depthWrite=!enabled;
+        node.material.needsUpdate=true;
+      }
+    });
+    for(const m of this.materials){
+      if(enabled){
+        m.transparent=true;
+        m.opacity=.09;
+        m.depthWrite=false;
+        m.emissive.set('#9be6ff');
+        m.emissiveIntensity=.22;
+      }else{
+        m.transparent=this.ghostEnabled;
+        m.opacity=this.ghostEnabled?.25:1;
+        m.depthWrite=!this.ghostEnabled;
+        m.emissive.set('#000000');
+        m.emissiveIntensity=0;
+      }
+      m.needsUpdate=true;
+    }
+  }
+  setExploded(amount:number) {
+    this.cube.exploded=Math.max(0,Math.min(1.5,amount));
+  }
+  setOrthoCut(cut:'off'|'front'|'top'|'side') {
+    if(cut==='off')return;
+    this.camera.fov=14;
+    if(cut==='front'){
+      this.camera.position.set(0,.355,1.28);
+      this.controls.target.set(0,.355,0);
+    }else if(cut==='top'){
+      this.camera.position.set(0,1.52,.04);
+      this.controls.target.set(0,.34,0);
+    }else if(cut==='side'){
+      this.camera.position.set(1.26,.36,.02);
+      this.controls.target.set(0,.35,0);
+    }
+    this.camera.updateProjectionMatrix();
+    this.controls.update();
   }
   private apply(side:Side,pose:HandPose) {
     this.roots[side].position.copy(pose.position);this.roots[side].quaternion.copy(pose.quaternion);
@@ -157,29 +245,38 @@ export class WujiSampleView {
         const isDrive=!shape&&digit>0&&side===frame.active&&digit===frame.activeFinger;
         const isSupport=!shape&&digit>0&&!isDrive&&!!frame.contacts?.some(c=>c.side===side&&c.finger===digit&&c.role==='support');
         const isRelease=isDrive&&frame.stage==='RELEASE';
-        const emissive=isRelease?'#3e6372':isDrive?(frame.stage==='TURN'||frame.stage==='CONTACT'?'#388c9e':'#2d6878'):isSupport?'#1f5c50':'#000000';
-        const intensity=isDrive?(frame.stage==='TURN'||frame.stage==='CONTACT'?.32:.24):isSupport?.16:0;
-        const opacity=!this.ghostEnabled?1:isDrive?.82:isSupport?.45:.22;
-        const depthWrite=!this.ghostEnabled||isDrive;
+        const emissive=this.xrayEnabled?(isDrive?'#ff3b30':isSupport?'#6de9ff':'#8ed8ff'):isRelease?'#3e6372':isDrive?(frame.stage==='TURN'||frame.stage==='CONTACT'?'#388c9e':'#2d6878'):isSupport?'#1f5c50':'#000000';
+        const intensity=this.xrayEnabled?(isDrive?.48:isSupport?.28:.18):isDrive?(frame.stage==='TURN'||frame.stage==='CONTACT'?.32:.24):isSupport?.16:0;
+        const opacity=this.xrayEnabled?(isDrive?.22:.09):!this.ghostEnabled?1:isDrive?.82:isSupport?.45:.22;
+        const depthWrite=this.xrayEnabled?false:!this.ghostEnabled||isDrive;
         for(const m of materials){
           m.emissive.set(emissive);
           m.emissiveIntensity=intensity;
-          if(this.ghostEnabled){m.transparent=true;m.opacity=opacity;m.depthWrite=depthWrite;}
+          if(this.ghostEnabled||this.xrayEnabled){m.transparent=true;m.opacity=opacity;m.depthWrite=depthWrite;}
         }
       }
     }
     this.updateContacts(frame,move,shape);
     this.cube.root.visible=!shape;
     this.cube.update(state,this.palette,frame.orientation,move,frame.angle,this.focusMode);
+    if(this.xrayEnabled){
+      this.cube.root.traverse(node=>{
+        if(node instanceof Mesh&&node.name.startsWith('sticker-')&&node.material instanceof MeshStandardMaterial){
+          node.material.transparent=true;
+          node.material.opacity=.18;
+          node.material.depthWrite=false;
+        }
+      });
+    }
     this.model.updateMatrixWorld(true);
   }
-  ghost(enabled:boolean){this.ghostEnabled=enabled;for(const m of this.materials){m.transparent=enabled;m.opacity=enabled?.25:1;m.depthWrite=!enabled;m.needsUpdate=true;}}
+  ghost(enabled:boolean){this.ghostEnabled=enabled;if(this.xrayEnabled)return;for(const m of this.materials){m.transparent=enabled;m.opacity=enabled?.25:1;m.depthWrite=!enabled;m.needsUpdate=true;}}
   setHeroStage(enabled:boolean){
     this.renderer.toneMappingExposure=enabled?1.38:1.25;
     this.gridHelper.visible=!enabled;
     const floorMat=this.floorMesh.material as MeshStandardMaterial;
-    floorMat.color.set(enabled?'#070c10':'#10191d');
-    floorMat.roughness=enabled?.48:.65;
+    floorMat.color.set('#000000');
+    floorMat.roughness=enabled?.48:.85;
     if(this.keyLight)this.keyLight.intensity=enabled?3.6:3;
     if(this.rimLight){this.rimLight.intensity=enabled?2.8:2;this.rimLight.color.set(enabled?'#74d8ff':'#9dcde8');}
   }

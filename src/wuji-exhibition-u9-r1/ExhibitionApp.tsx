@@ -187,6 +187,16 @@ export default function ExhibitionApp() {
   const [playbackMode, setPlaybackMode] = useState<StagePlaybackMode>("teaching");
   const [focusTarget, setFocusTarget] = useState(false);
   const [autoCamera, setAutoCamera] = useState(false);
+  const [xrayMode, setXrayMode] = useState(() =>
+    new URLSearchParams(window.location.search).get("xray") === "1",
+  );
+  const isLowPowerDevice = useMemo(() => {
+    if (typeof window === "undefined") return false;
+    const cores = navigator.hardwareConcurrency ?? 8;
+    const mobile = /iPhone|Android/i.test(navigator.userAgent ?? "");
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+    return cores <= 4 || mobile || reduced;
+  }, []);
   const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
   const stepsListRef = useRef<HTMLDivElement>(null);
   const [heroOpen, setHeroOpen] = useState(() => {
@@ -431,6 +441,8 @@ export default function ExhibitionApp() {
         savePreferences({ ghostHands: !preferences.ghostHands });
       } else if (event.key === "f" || event.key === "F") {
         setFocusTarget((v) => !v);
+      } else if (event.key === "x" || event.key === "X") {
+        setXrayMode((v) => !v);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -808,7 +820,7 @@ export default function ExhibitionApp() {
                 </div>
               </div>
             )}
-            <div className="cd-viewport">
+            <div className={`cd-viewport ${xrayMode ? "is-xray" : ""}`} data-low-power={isLowPowerDevice ? "true" : "false"}>
               <TeachingStage
                 ref={stage}
                 formula={stageFormula}
@@ -825,8 +837,15 @@ export default function ExhibitionApp() {
                 playbackMode={stagePlaybackMode}
                 heroMode={heroOpen}
                 autoPlay={heroOpen}
+                xrayMode={xrayMode}
                 onStatus={updateStatus}
               />
+              {xrayMode && !isLowPowerDevice && (
+                <div className="cd-xray-postprocess" aria-hidden="true">
+                  <span className="cd-xray-fringe" />
+                  <span className="cd-xray-grain" />
+                </div>
+              )}
               {heroOpen && (
                 <div className="cd-hero-overlay" role="region" aria-label="AXIS 竞速首秀展台">
                   <div className="cd-hero-top">
@@ -1146,6 +1165,16 @@ export default function ExhibitionApp() {
                 <div className="cd-tools-menu-wrap">
                   <button
                     type="button"
+                    className={`cd-tool cd-xray-quick ${xrayMode ? "is-on" : ""}`}
+                    aria-pressed={xrayMode}
+                    aria-label="切换 X 光工程透视模式"
+                    title="X 光蓝图轮廓透视 (X)"
+                    onClick={() => setXrayMode((v) => !v)}
+                  >
+                    <span>X-RAY 透视</span>
+                  </button>
+                  <button
+                    type="button"
                     className={`cd-tool cd-tools-trigger ${toolsMenuOpen ? "is-on" : ""}`}
                     aria-expanded={toolsMenuOpen}
                     aria-label="展开视图与辅助控制菜单"
@@ -1204,6 +1233,15 @@ export default function ExhibitionApp() {
                       }
                     >
                       手部透视
+                    </button>
+                    <button
+                      type="button"
+                      className={`cd-tool ${xrayMode ? "is-on" : ""}`}
+                      aria-pressed={xrayMode}
+                      title="工程蓝图发光轮廓与色散颗粒透视 (X)"
+                      onClick={() => setXrayMode((v) => !v)}
+                    >
+                      X光蓝图
                     </button>
                     <button
                       className={`cd-tool ${focusTarget ? "is-on" : ""}`}

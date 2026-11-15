@@ -14,6 +14,7 @@ export type CubeFocusMode =
   | "pll";
 export class CubeModel {
   root = new Group();
+  exploded = 0;
   private cubies: { group: Group; coord: Vector3; stickers: { mesh: Mesh; index: number }[] }[] = [];
   private stickers: { mesh: Mesh; index: number }[] = [];
   private cache = "";
@@ -212,8 +213,9 @@ export class CubeModel {
     const move = typeof turn === "string" ? { face: turn, turns: 1 as const, notation: turn } : turn;
     const n = move ? new Vector3(...NORMALS[move.face]) : new Vector3(),
       rotation = new Quaternion().setFromAxisAngle(n, angle);
+    const spread = 1 + this.exploded * 0.72;
     for (const { group, coord } of this.cubies) {
-      group.position.copy(coord).multiplyScalar(CUBE_SIZE / 3);
+      group.position.copy(coord).multiplyScalar((CUBE_SIZE / 3) * spread);
       group.quaternion.identity();
       if (move && moveAffects(move, coord.toArray())) {
         group.position.applyQuaternion(rotation);
