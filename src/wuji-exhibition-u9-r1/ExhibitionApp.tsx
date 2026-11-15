@@ -12,6 +12,7 @@ import {
   Repeat2,
   RotateCcw,
   Search,
+  SlidersHorizontal,
   SkipBack,
   SkipForward,
   X,
@@ -57,6 +58,7 @@ import './mobile-capture.css';
 import { useRestore } from '../wuji-solve-u9-r1/use-restore';
 import{exportSession}from'../core/session';
 import { getShowcaseRestoreSource, getShowcaseSolveSession } from "./showcase-presets";
+import { describeStepMove } from "./step-descriptions";
 
 const LazySolveCapture = lazy(() =>
   import("../wuji-solve-v1/Capture").then((m) => ({ default: m.SolveCapture })),
@@ -185,6 +187,8 @@ export default function ExhibitionApp() {
   const [playbackMode, setPlaybackMode] = useState<StagePlaybackMode>("teaching");
   const [focusTarget, setFocusTarget] = useState(false);
   const [autoCamera, setAutoCamera] = useState(false);
+  const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
+  const stepsListRef = useRef<HTMLDivElement>(null);
   const [heroOpen, setHeroOpen] = useState(() => {
     const p = window.location.pathname;
     return p === "/" || p === "" || p.endsWith("/index.html") || window.location.search.includes("hero=1");
@@ -348,7 +352,7 @@ export default function ExhibitionApp() {
     };
   }, []);
   useEffect(() => {
-    if (!drawer || (!compact && drawer === "list")) return;
+    if (!drawer) return;
     const frame = requestAnimationFrame(() =>
       dialog.current
         ?.querySelector<HTMLElement>('button, input, [tabindex="0"]')
@@ -468,6 +472,112 @@ export default function ExhibitionApp() {
       setFollowMode("off");
     }
   };
+  const stepSections = useMemo(() => {
+    if (personal) {
+      if (!restore.source) return [];
+      const allSteps = restore.source.steps;
+      if (explainableSubstages.length > 0) {
+        return explainableSubstages.map((sub) => ({
+          id: sub.id,
+          stageBadge: sub.phase.toUpperCase(),
+          title: sub.title,
+          detail: sub.detail,
+          start: sub.start,
+          end: sub.end,
+          matchedCase: sub.matchedCase,
+          steps: allSteps.slice(sub.start, sub.end),
+        }));
+      }
+      const nonEmptyGroups = restore.source.groups.filter((g) => g.end > g.start);
+      if (nonEmptyGroups.length > 0) {
+        return nonEmptyGroups.map((g) => ({
+          id: `solve-group-${g.index}`,
+          stageBadge: g.text.toUpperCase(),
+          title: restorePhaseNames[g.text] ?? g.text,
+          detail: `第 ${g.start + 1}–${g.end} 步`,
+          start: g.start,
+          end: g.end,
+          matchedCase: undefined,
+          steps: allSteps.slice(g.start, g.end),
+        }));
+      }
+      return allSteps.length
+        ? [
+            {
+              id: "solve-all",
+              stageBadge: "SOLVE",
+              title: "完整复原序列",
+              detail: `共 ${allSteps.length} 步`,
+              start: 0,
+              end: allSteps.length,
+              matchedCase: undefined,
+              steps: allSteps,
+            },
+          ]
+        : [];
+    }
+    const allSteps = formula.steps;
+    const nonEmptyGroups = formula.groups.filter((g) => g.end > g.start);
+    if (nonEmptyGroups.length > 0) {
+      return nonEmptyGroups.map((g) => ({
+        id: `cfop-group-${g.index}`,
+        stageBadge: `${formula.case.stage} · G${g.index + 1}`,
+        title:
+          nonEmptyGroups.length > 1
+            ? `${stageNames[formula.case.stage]} · 第 ${g.index + 1} 组`
+            : `${stageNames[formula.case.stage]} · 标准指法`,
+        detail: showNotation(g.text),
+        start: g.start,
+        end: g.end,
+        matchedCase: undefined,
+        steps: allSteps.slice(g.start, g.end),
+      }));
+    }
+    return [
+      {
+        id: "cfop-all",
+        stageBadge: formula.case.stage,
+        title: stageNames[formula.case.stage],
+        detail: showNotation(formula.algorithm),
+        start: 0,
+        end: allSteps.length,
+        matchedCase: undefined,
+        steps: allSteps,
+      },
+    ];
+  }, [personal, restore.source, explainableSubstages, formula]);
+
+  const scrubberMarkers = useMemo(() => {
+    const duration = status.duration ?? 0;
+    const boundaries = status.stepBoundaries;
+    return stepSections.map((sec) => {
+      const boundaryTime = boundaries?.[sec.start];
+      const pct =
+        duration > 0 && boundaryTime !== undefined
+          ? Math.max(0, Math.min(100, (boundaryTime / duration) * 100))
+          : total > 0
+            ? Math.max(0, Math.min(100, (sec.start / total) * 100))
+            : 0;
+      return {
+        key: sec.id,
+        step: sec.start,
+        label: `${sec.title} · ${sec.detail}`,
+        pct,
+      };
+    });
+  }, [stepSections, status.duration, status.stepBoundaries, total]);
+
+  useEffect(() => {
+    const container = stepsListRef.current;
+    if (!container) return;
+    const activeEl = container.querySelector<HTMLElement>(
+      `[data-step-index="${status.active}"]`,
+    );
+    if (activeEl && typeof activeEl.scrollIntoView === "function") {
+      activeEl.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }, [status.active]);
+
   const catalogue = (
     <>
       <div className="cd-library-title">
@@ -475,15 +585,13 @@ export default function ExhibitionApp() {
           <span className="cd-kicker">FORMULA INDEX</span>
           <h2>选择情形</h2>
         </div>
-        {compact && (
-          <button
-            className="cd-icon"
-            onClick={() => setDrawer(null)}
-            aria-label="关闭公式选择"
-          >
-            <X size={20} />
-          </button>
-        )}
+        <button
+          className="cd-icon"
+          onClick={() => setDrawer(null)}
+          aria-label="关闭公式选择"
+        >
+          <X size={20} />
+        </button>
       </div>
       <div className="cd-tabs" aria-label="CFOP 阶段">
         {stages.map((item) => (
@@ -606,463 +714,837 @@ export default function ExhibitionApp() {
         </div>
       </header>
       <div className="cd-workspace">
-        {!compact && !personal && (
-          <aside className="cd-sidebar" aria-label="公式目录">
-            {catalogue}
-          </aside>
-        )}
         <main className="cd-main" aria-label="机械指法展台">
-          {personal?<div className="cd-stage-top solve-heading"><div><span className="cd-kicker">YOUR CUBE / 本机处理</span><h1>还原我的魔方</h1></div><button className="cd-select-button" onClick={()=>{stage.current?.pause();flow.openCapture();}}>{recovery?'重新录入':'拍摄 / 导入六面'}</button><button className="cd-tool" onClick={()=>{void loadSampleSolve();}}>54步实测样片</button><button className="cd-tool" onClick={()=>importFile.current?.click()}>导入局面</button><input ref={importFile} hidden type="file" accept=".json,application/json" aria-label="导入局面文件" onChange={e=>{const file=e.target.files?.[0];if(file){stage.current?.pause();void flow.importSession(file);}e.target.value='';}}/></div>:(
-          <div className="cd-stage-top">
-            <div>
-              <span className="cd-kicker">
-                {formula.case.stage} /{" "}
-                {String(formula.case.sourceNumber).padStart(2, "0")}
-              </span>
-              <h1>{formula.case.name}</h1>
-            </div>
-            <button
-              type="button"
-              className={`cd-tool cd-bookmark-button ${currentCaseStatus ? "is-on" : ""}`}
-              onClick={() => cycleLearningStatus(formula.case.id)}
-              aria-label="标记当前情形学习状态"
-            >
-              {!currentCaseStatus ? "☆ 收藏" : currentCaseStatus === "favorite" ? "★ 已收藏" : currentCaseStatus === "learning" ? "● 在练" : "✓ 已掌握"}
-            </button>
-            <button
-              className="cd-select-button"
-              onClick={() => openDrawer("list")}
-            >
-              <Layers3 size={16} />
-              <span>选择公式</span>
-              <ChevronDown size={14} />
-            </button>
-            <button
-              className="cd-holding-button"
-              onClick={() => openDrawer("details")}
-            >
-              <CFOPDiagram example={formula.case} />
-              <span>
-                识别与拿法
-                <ChevronRight size={12} />
-              </span>
-            </button>
-          </div>
-          )}
-          <div className="cd-viewport">
-            <TeachingStage
-              ref={stage}
-              formula={stageFormula}
-              personal={stagePersonal}
-              restore={stageRestore}
-              onView={setView}
-              speed={preferences.speed}
-              ghostHands={preferences.ghostHands}
-              loopGroup={loopGroup}
-              loopMode={heroOpen ? "all" : loopMode}
-              followMode={followMode}
-              focusTarget={focusTarget}
-              autoCamera={autoCamera}
-              playbackMode={stagePlaybackMode}
-              heroMode={heroOpen}
-              autoPlay={heroOpen}
-              onStatus={updateStatus}
-            />
-            {heroOpen && (
-              <div className="cd-hero-overlay" role="region" aria-label="AXIS 竞速首秀展台">
-                <div className="cd-hero-top">
-                  <div className="cd-hero-brand">
-                    <span className="cd-brand-mark">A</span>
-                    <div>
-                      <strong>AXIS · 灵巧手魔方竞速展台</strong>
-                      <span>WHITE WUJI DEXTEROUS HAND · PRO SPEED SHOWCASE</span>
+          <div className="cd-stage-column">
+            {personal ? (
+              <div className="cd-stage-top solve-heading">
+                <div>
+                  <span className="cd-kicker">YOUR CUBE / 本机处理</span>
+                  <h1>还原我的魔方</h1>
+                </div>
+                <div className="cd-stage-top-actions">
+                  <button
+                    className="cd-select-button"
+                    onClick={() => {
+                      stage.current?.pause();
+                      flow.openCapture();
+                    }}
+                  >
+                    {recovery ? "重新录入" : "拍摄 / 导入六面"}
+                  </button>
+                  <button
+                    className="cd-tool"
+                    onClick={() => {
+                      void loadSampleSolve();
+                    }}
+                  >
+                    54步实测样片
+                  </button>
+                  <button
+                    className="cd-tool"
+                    onClick={() => importFile.current?.click()}
+                  >
+                    导入局面
+                  </button>
+                  <input
+                    ref={importFile}
+                    hidden
+                    type="file"
+                    accept=".json,application/json"
+                    aria-label="导入局面文件"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        stage.current?.pause();
+                        void flow.importSession(file);
+                      }
+                      e.target.value = "";
+                    }}
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="cd-stage-top">
+                <div>
+                  <span className="cd-kicker">
+                    {formula.case.stage} /{" "}
+                    {String(formula.case.sourceNumber).padStart(2, "0")}
+                  </span>
+                  <h1>{formula.case.name}</h1>
+                </div>
+                <div className="cd-stage-top-actions">
+                  <button
+                    type="button"
+                    className={`cd-tool cd-bookmark-button ${currentCaseStatus ? "is-on" : ""}`}
+                    onClick={() => cycleLearningStatus(formula.case.id)}
+                    aria-label="标记当前情形学习状态"
+                  >
+                    {!currentCaseStatus
+                      ? "☆ 收藏"
+                      : currentCaseStatus === "favorite"
+                        ? "★ 已收藏"
+                        : currentCaseStatus === "learning"
+                          ? "● 在练"
+                          : "✓ 已掌握"}
+                  </button>
+                  <button
+                    className="cd-select-button"
+                    onClick={() => openDrawer("list")}
+                  >
+                    <Layers3 size={16} />
+                    <span>选择公式</span>
+                    <ChevronDown size={14} />
+                  </button>
+                  <button
+                    className="cd-holding-button"
+                    onClick={() => openDrawer("details")}
+                  >
+                    <CFOPDiagram example={formula.case} />
+                    <span>
+                      识别与拿法
+                      <ChevronRight size={12} />
+                    </span>
+                  </button>
+                </div>
+              </div>
+            )}
+            <div className="cd-viewport">
+              <TeachingStage
+                ref={stage}
+                formula={stageFormula}
+                personal={stagePersonal}
+                restore={stageRestore}
+                onView={setView}
+                speed={preferences.speed}
+                ghostHands={preferences.ghostHands}
+                loopGroup={loopGroup}
+                loopMode={heroOpen ? "all" : loopMode}
+                followMode={followMode}
+                focusTarget={focusTarget}
+                autoCamera={autoCamera}
+                playbackMode={stagePlaybackMode}
+                heroMode={heroOpen}
+                autoPlay={heroOpen}
+                onStatus={updateStatus}
+              />
+              {heroOpen && (
+                <div className="cd-hero-overlay" role="region" aria-label="AXIS 竞速首秀展台">
+                  <div className="cd-hero-top">
+                    <div className="cd-hero-brand">
+                      <span className="cd-brand-mark">A</span>
+                      <div>
+                        <strong>AXIS · 灵巧手魔方竞速展台</strong>
+                        <span>WHITE WUJI DEXTEROUS HAND · PRO SPEED SHOWCASE</span>
+                      </div>
+                    </div>
+                    <div className="cd-hero-Presets" role="group" aria-label="首秀演示切换">
+                      <button
+                        type="button"
+                        className={heroShowcase === "gan-pll-08" ? "is-active" : ""}
+                        aria-pressed={heroShowcase === "gan-pll-08"}
+                        onClick={() => setHeroShowcase("gan-pll-08")}
+                      >
+                        PLL 08 · T-Perm
+                      </button>
+                      <button
+                        type="button"
+                        className={heroShowcase === "solve-54" ? "is-active" : ""}
+                        aria-pressed={heroShowcase === "solve-54"}
+                        onClick={() => setHeroShowcase("solve-54")}
+                      >
+                        全复原 · 54步
+                      </button>
+                      <button
+                        type="button"
+                        className={heroShowcase === "gan-pll-21" ? "is-active" : ""}
+                        aria-pressed={heroShowcase === "gan-pll-21"}
+                        onClick={() => setHeroShowcase("gan-pll-21")}
+                      >
+                        PLL 21 · Na-Perm
+                      </button>
                     </div>
                   </div>
-                  <div className="cd-hero-Presets" role="group" aria-label="首秀演示切换">
-                    <button
-                      type="button"
-                      className={heroShowcase === "gan-pll-08" ? "is-active" : ""}
-                      aria-pressed={heroShowcase === "gan-pll-08"}
-                      onClick={() => setHeroShowcase("gan-pll-08")}
-                    >
-                      PLL 08 · T-Perm
-                    </button>
-                    <button
-                      type="button"
-                      className={heroShowcase === "solve-54" ? "is-active" : ""}
-                      aria-pressed={heroShowcase === "solve-54"}
-                      onClick={() => setHeroShowcase("solve-54")}
-                    >
-                      全复原 · 54步
-                    </button>
-                    <button
-                      type="button"
-                      className={heroShowcase === "gan-pll-21" ? "is-active" : ""}
-                      aria-pressed={heroShowcase === "gan-pll-21"}
-                      onClick={() => setHeroShowcase("gan-pll-21")}
-                    >
-                      PLL 21 · Na-Perm
-                    </button>
+                  <div className="cd-hero-bottom">
+                    <div className="cd-hero-copy">
+                      <div className="cd-hero-badges">
+                        <span className="cd-hero-pill is-accent">竞速 · {(status.duration ?? 0).toFixed(2)}s</span>
+                        <span className="cd-hero-pill">11+ TPS 职业节拍</span>
+                        <span className="cd-hero-pill">三点真实承托 · 零穿模</span>
+                      </div>
+                      <h2>极速复原，也能拆解每一记指尖拨层</h2>
+                      <p>
+                        白色灵巧手驱动 121 套 CFOP 标准算法与六面实拍解算。在职业竞速连拨与教学原速之间随时切换。
+                      </p>
+                    </div>
+                    <div className="cd-hero-actions">
+                      <button
+                        type="button"
+                        className="cd-hero-cta"
+                        onClick={() => setHeroOpen(false)}
+                      >
+                        开始探索
+                      </button>
+                      <button
+                        type="button"
+                        className="cd-hero-secondary"
+                        onClick={() => {
+                          setHeroOpen(false);
+                          modeTo(true);
+                        }}
+                      >
+                        还原我的魔方 (/solve)
+                      </button>
+                    </div>
                   </div>
                 </div>
-                <div className="cd-hero-bottom">
-                  <div className="cd-hero-copy">
-                    <div className="cd-hero-badges">
-                      <span className="cd-hero-pill is-accent">竞速 · {(status.duration ?? 0).toFixed(2)}s</span>
-                      <span className="cd-hero-pill">11+ TPS 职业节拍</span>
-                      <span className="cd-hero-pill">三点真实承托 · 零穿模</span>
-                    </div>
-                    <h2>极速复原，也能拆解每一记指尖拨层</h2>
-                    <p>
-                      白色灵巧手驱动 121 套 CFOP 标准算法与六面实拍解算。在职业竞速连拨与教学原速之间随时切换。
-                    </p>
+              )}
+              {!personal && !demonstrationAvailable && (
+                <span className="cd-calibration-badge" role="status">
+                  演示校准中
+                </span>
+              )}
+              {(routeNotice || preferenceNote) && (
+                <div className="cd-notice" role="status">
+                  {routeNotice || preferenceNote}
+                  <button
+                    aria-label="收起提示"
+                    onClick={() => {
+                      setRouteNotice("");
+                      setPreferenceNote("");
+                    }}
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              )}
+              {status.error && (
+                <div className="cd-stage-error" role="alert">
+                  <p>{status.error}</p>
+                  <button onClick={() => openDrawer("details")}>
+                    查看情形图和原表公式
+                  </button>
+                </div>
+              )}
+              {personal && !restore.source && (
+                <div className="solve-empty">
+                  {motionFailed && recovery ? (
+                    <>
+                      <h2>复原演示暂时无法显示</h2>
+                      <p role="alert">局面、配色和解序已保留。可重试演示或下载局面。</p>
+                      <div className="solve-recovery-actions">
+                        <button className="cd-play" onClick={flow.retryMotion}>
+                          重试演示
+                        </button>
+                        <button className="cd-tool" onClick={() => exportSession(recovery)}>
+                          下载局面
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <span className="cd-kicker">从你手中的魔方开始</span>
+                      <h2>录入六个面，看完整复原</h2>
+                      <p>连续拍摄或导入照片，逐格核对后再计算。照片仅在本机处理。</p>
+                      <div className="solve-empty-actions">
+                        <button className="cd-play" onClick={flow.openCapture}>
+                          拍摄 / 导入六面
+                        </button>
+                        <button
+                          type="button"
+                          className="cd-tool solve-sample-button"
+                          onClick={() => void loadSampleSolve()}
+                        >
+                          54步实测样片
+                        </button>
+                      </div>
+                      <small>颜色草稿可保存在本机；刷新后需重新导入照片。</small>
+                    </>
+                  )}
+                </div>
+              )}
+              <span className="cd-stage-caption">
+                {status.playing
+                  ? "MECHANICAL DEMONSTRATION"
+                  : "拖动观察 · 双指缩放"}
+              </span>
+              <span className="cd-orientation-pill" aria-label="实物魔方当前持方中心色">
+                {orientationSummary}
+              </span>
+            </div>
+            <section className="cd-player cd-stage-transport" aria-label="播放与视角控制">
+              <div className="cd-current">
+                <span
+                  className={`cd-phase-dot ${status.playing ? "is-playing" : ""}`}
+                />
+                <span className="cd-finger">
+                  {personal && !restore.source
+                    ? motionFailed
+                      ? "等待重试"
+                      : "等待录入"
+                    : !demonstrationAvailable
+                      ? "资料预览"
+                      : status.completed === total
+                        ? personal
+                          ? "复原完成"
+                          : "本段完成"
+                        : status.finger || "起始拿法"}
+                </span>
+                <p>
+                  {undoHint ? (
+                    <span className="cd-undo-cue">{undoHint}</span>
+                  ) : personal && !restore.source ? (
+                    motionFailed ? "当前解序可直接恢复。" : "先录入并核对六面颜色。"
+                  ) : !demonstrationAvailable ? (
+                    <>
+                      演示校准中，可先对照原表。{" "}
+                      <button
+                        className="cd-inline-link"
+                        onClick={() => openDrawer("details")}
+                      >
+                        识别与拿法
+                      </button>
+                    </>
+                  ) : status.completed === total ? (
+                    personal
+                      ? "六面已还原，可倒退到任一步重新观察。"
+                      : "核对目标块与已完成部分，再从头跟做。"
+                  ) : (
+                    status.instruction
+                  )}
+                </p>
+                <span className="cd-phase">
+                  {personal && !restore.source
+                    ? motionFailed
+                      ? "恢复"
+                      : "录入"
+                    : demonstrationAvailable
+                      ? status.phase
+                      : "校准中"}
+                </span>
+              </div>
+              <div className="cd-transport-bar">
+                <div className="cd-transport">
+                  <button
+                    className="cd-icon"
+                    onClick={stepBackward}
+                    disabled={!canOperate || status.completed === 0}
+                    aria-label="上一步"
+                    title="上一步 (←)"
+                  >
+                    <SkipBack size={18} />
+                  </button>
+                  <button
+                    className="cd-play"
+                    disabled={!canOperate || (personal && total === 0)}
+                    aria-label={
+                      personal && !restore.source
+                        ? motionFailed
+                          ? "复原演示不可用"
+                          : "请先录入"
+                        : !demonstrationAvailable
+                          ? "演示校准中"
+                          : status.playing
+                            ? "暂停演示"
+                            : status.completed === total
+                              ? "重新播放"
+                              : "播放演示"
+                    }
+                    onClick={() => {
+                      setUndoHint("");
+                      if (status.playing) stage.current?.pause();
+                      else stage.current?.play();
+                    }}
+                  >
+                    {status.playing ? (
+                      <Pause size={18} fill="currentColor" />
+                    ) : (
+                      <Play size={18} fill="currentColor" />
+                    )}
+                    <span>
+                      {personal && !restore.source
+                        ? motionFailed
+                          ? "等待重试"
+                          : "等待录入"
+                        : !demonstrationAvailable
+                          ? "校准中"
+                          : status.playing
+                            ? "暂停"
+                            : status.completed === total
+                              ? "重播"
+                              : "播放"}
+                    </span>
+                  </button>
+                  <button
+                    className="cd-icon"
+                    onClick={stepForward}
+                    disabled={!canOperate || status.completed === total}
+                    aria-label="下一步"
+                    title="下一步 (→)"
+                  >
+                    <SkipForward size={18} />
+                  </button>
+                </div>
+                <div className="cd-scrubber">
+                  <div className="cd-scrubber-track-wrap">
+                    <input
+                      type="range"
+                      className="cd-timeline-range"
+                      aria-label="动作时间轴进度"
+                      min={0}
+                      max={Math.max(0.01, status.duration ?? 0.01)}
+                      step={0.01}
+                      value={Math.min(
+                        status.time ?? 0,
+                        Math.max(0.01, status.duration ?? 0.01),
+                      )}
+                      disabled={!canOperate || (personal && total === 0)}
+                      onChange={(event) => {
+                        setUndoHint("");
+                        stage.current?.seekTime?.(Number(event.target.value));
+                      }}
+                    />
+                    {scrubberMarkers.length > 1 && (
+                      <div className="cd-scrubber-markers" aria-hidden="true">
+                        {scrubberMarkers.map((m) => (
+                          <span
+                            key={m.key}
+                            className="cd-scrubber-marker"
+                            style={{ left: `${m.pct}%` }}
+                            title={m.label}
+                          />
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  <div className="cd-hero-actions">
+                  <span className="cd-scrubber-time">
+                    {(status.time ?? 0).toFixed(1)}s / {(status.duration ?? 0).toFixed(1)}s
+                  </span>
+                </div>
+                <div className="cd-mode-switch" role="group" aria-label="演示节奏模式">
+                  <button
+                    type="button"
+                    className={playbackMode === "teaching" ? "is-on" : ""}
+                    aria-pressed={playbackMode === "teaching"}
+                    onClick={() => switchPlaybackMode("teaching")}
+                  >
+                    教学原速
+                  </button>
+                  <button
+                    type="button"
+                    className={playbackMode === "competition" ? "is-on" : ""}
+                    aria-pressed={playbackMode === "competition"}
+                    onClick={() => switchPlaybackMode("competition")}
+                  >
+                    竞速
+                  </button>
+                  {playbackMode === "competition" && (
+                    <span className="cd-competition-duration" aria-label="当前竞速实测时长">
+                      {(status.duration ?? 0).toFixed(2)}s
+                    </span>
+                  )}
+                </div>
+                <div className="cd-tools-menu-wrap">
+                  <button
+                    type="button"
+                    className={`cd-tool cd-tools-trigger ${toolsMenuOpen ? "is-on" : ""}`}
+                    aria-expanded={toolsMenuOpen}
+                    aria-label="展开视图与辅助控制菜单"
+                    title="视角、透视、目标高亮、速度与循环设置"
+                    onClick={() => setToolsMenuOpen((v) => !v)}
+                  >
+                    <SlidersHorizontal size={15} />
+                    <span>视图与设置</span>
+                  </button>
+                  <div
+                    className={`cd-view-tools cd-tools-popover ${toolsMenuOpen ? "is-open" : ""}`}
+                    role="group"
+                    aria-label="舞台观察与播放辅助设置"
+                  >
                     <button
-                      type="button"
-                      className="cd-hero-cta"
-                      onClick={() => setHeroOpen(false)}
-                    >
-                      开始探索
-                    </button>
-                    <button
-                      type="button"
-                      className="cd-hero-secondary"
+                      className="cd-tool"
+                      aria-label="切换观察视角"
+                      title="在持方正面、侧面与背面视角间切换"
                       onClick={() => {
-                        setHeroOpen(false);
-                        modeTo(true);
+                        const next =
+                          view === "solver"
+                            ? "side"
+                            : view === "side"
+                              ? "back"
+                              : "solver";
+                        setView(next);
+                        stage.current?.setView(next);
                       }}
                     >
-                      还原我的魔方 (/solve)
+                      <Eye size={15} />
+                      <span>
+                        {view === "solver"
+                          ? "持方视角"
+                          : view === "side"
+                            ? "侧面视角"
+                            : "背面视角"}
+                      </span>
                     </button>
+                    <button
+                      className="cd-tool"
+                      aria-label="复位视角"
+                      title="复位相机观察角度 (R)"
+                      onClick={() => {
+                        stage.current?.resetView();
+                      }}
+                    >
+                      <RotateCcw size={14} />
+                      <span>复位视角</span>
+                    </button>
+                    <button
+                      className={`cd-tool ${preferences.ghostHands ? "is-on" : ""}`}
+                      aria-pressed={preferences.ghostHands}
+                      title="半透明显示灵巧手以看清被遮挡块 (G)"
+                      onClick={() =>
+                        savePreferences({ ghostHands: !preferences.ghostHands })
+                      }
+                    >
+                      手部透视
+                    </button>
+                    <button
+                      className={`cd-tool ${focusTarget ? "is-on" : ""}`}
+                      aria-pressed={focusTarget}
+                      title="高亮当前阶段目标块并压暗无关块 (F)"
+                      onClick={() => setFocusTarget((v) => !v)}
+                    >
+                      聚焦目标
+                    </button>
+                    <button
+                      className={`cd-tool ${autoCamera && playbackMode === "teaching" ? "is-on" : ""}`}
+                      aria-pressed={autoCamera && playbackMode === "teaching"}
+                      disabled={playbackMode === "competition"}
+                      title="教学模式下根据手指拨层位置自动切换视角"
+                      onClick={() => setAutoCamera((v) => !v)}
+                    >
+                      智能跟拍
+                    </button>
+                    <label className="cd-speed" title="调整教学原速倍率">
+                      <span>速度</span>
+                      <select
+                        aria-label="演示速度"
+                        disabled={
+                          !demonstrationAvailable || playbackMode === "competition"
+                        }
+                        value={preferences.speed}
+                        onChange={(event) =>
+                          savePreferences({ speed: Number(event.target.value) })
+                        }
+                      >
+                        <option value={1}>教学1×</option>
+                        <option value={0.6}>慢放0.6×</option>
+                        <option value={0.35}>细看0.35×</option>
+                        <option value={2}>快速2×</option>
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      className={`cd-tool cd-follow-toggle ${followMode !== "off" && playbackMode === "teaching" ? "is-on" : ""}`}
+                      disabled={
+                        !canOperate ||
+                        (personal && total === 0) ||
+                        playbackMode === "competition"
+                      }
+                      aria-pressed={
+                        followMode !== "off" && playbackMode === "teaching"
+                      }
+                      aria-label="跟做自动停稳模式"
+                      title="切换连续播放、每步停顿或每组停顿"
+                      onClick={() =>
+                        setFollowMode((cur) =>
+                          cur === "off" ? "step" : cur === "step" ? "group" : "off",
+                        )
+                      }
+                    >
+                      <span>
+                        {playbackMode === "competition" || followMode === "off"
+                          ? "跟做:连续"
+                          : followMode === "step"
+                            ? "跟做:单步停"
+                            : "跟做:按组停"}
+                      </span>
+                    </button>
+                    <button
+                      className={`cd-tool cd-loop ${loopGroup !== null || loopMode !== "off" ? "is-on" : ""}`}
+                      disabled={!canOperate || (personal && total === 0)}
+                      aria-pressed={loopGroup !== null || loopMode !== "off"}
+                      aria-label={
+                        loopGroup !== null || loopMode !== "off"
+                          ? "切换或取消循环模式"
+                          : "循环当前动作组"
+                      }
+                      title="切换分组循环、单步循环或整式循环"
+                      onClick={() => {
+                        if (loopGroup === null && loopMode === "off") {
+                          setLoopGroup(currentGroup);
+                          setLoopMode("group");
+                        } else if (loopMode === "group") {
+                          setLoopGroup(null);
+                          setLoopMode("step");
+                        } else if (loopMode === "step") {
+                          setLoopGroup(null);
+                          setLoopMode("all");
+                        } else {
+                          setLoopGroup(null);
+                          setLoopMode("off");
+                        }
+                      }}
+                    >
+                      <Repeat2 size={15} />
+                      <span>
+                        {loopGroup !== null
+                          ? `第 ${loopGroup + 1} 组`
+                          : loopMode === "step"
+                            ? "单步循环"
+                            : loopMode === "all"
+                              ? "整式循环"
+                              : "循环组"}
+                      </span>
+                    </button>
+                    {personal && restore.source && (
+                      <button
+                        type="button"
+                        className="cd-tool"
+                        title="导出当前魔方六面配色与复原序列 JSON"
+                        onClick={() => exportSession(restore.source!.session)}
+                      >
+                        下载局面
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
-            )}
-            <div className="cd-view-tools">
-              <button
-                className="cd-tool"
-                aria-label="切换观察视角"
-                onClick={() => {
-                  const next =
-                    view === "solver"
-                      ? "side"
-                      : view === "side"
-                        ? "back"
-                        : "solver";
-                  setView(next);
-                  stage.current?.setView(next);
-                }}
-              >
-                <Eye size={16} />
-                <span>
-                  {view === "solver"
-                    ? "持方视角"
-                    : view === "side"
-                      ? "侧面视角"
-                      : "背面视角"}
-                </span>
-              </button>
-              <button
-                className={`cd-tool ${preferences.ghostHands ? "is-on" : ""}`}
-                aria-pressed={preferences.ghostHands}
-                onClick={() =>
-                  savePreferences({ ghostHands: !preferences.ghostHands })
-                }
-              >
-                手部透视
-              </button>
-              <button
-                className={`cd-tool ${focusTarget ? "is-on" : ""}`}
-                aria-pressed={focusTarget}
-                onClick={() => setFocusTarget((v) => !v)}
-              >
-                聚焦目标
-              </button>
-              <button
-                className={`cd-tool ${autoCamera && playbackMode === "teaching" ? "is-on" : ""}`}
-                aria-pressed={autoCamera && playbackMode === "teaching"}
-                disabled={playbackMode === "competition"}
-                onClick={() => setAutoCamera((v) => !v)}
-              >
-                智能跟拍
-              </button>
-              <button
-                className="cd-icon"
-                aria-label="复位视角"
-                onClick={() => {
-                  stage.current?.resetView();
-                }}
-              >
-                <RotateCcw size={16} />
-              </button>
-            </div>
-            {!personal&&!demonstrationAvailable && <span className="cd-calibration-badge" role="status">演示校准中</span>}
-            {(routeNotice || preferenceNote) && (
-              <div className="cd-notice" role="status">
-                {routeNotice || preferenceNote}
-                <button
-                  aria-label="收起提示"
-                  onClick={() => {
-                    setRouteNotice("");
-                    setPreferenceNote("");
-                  }}
-                >
-                  <X size={14} />
-                </button>
-              </div>
-            )}
-            {status.error && (
-              <div className="cd-stage-error" role="alert">
-                <p>{status.error}</p>
-                <button onClick={() => openDrawer("details")}>
-                  查看情形图和原表公式
-                </button>
-              </div>
-            )}
-            {personal && !restore.source && (
-              <div className="solve-empty">
-                {motionFailed && recovery ? (
-                  <>
-                    <h2>复原演示暂时无法显示</h2>
-                    <p role="alert">局面、配色和解序已保留。可重试演示或下载局面。</p>
-                    <div className="solve-recovery-actions">
-                      <button className="cd-play" onClick={flow.retryMotion}>重试演示</button>
-                      <button className="cd-tool" onClick={() => exportSession(recovery)}>下载局面</button>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <span className="cd-kicker">从你手中的魔方开始</span>
-                    <h2>录入六个面，看完整复原</h2>
-                    <p>连续拍摄或导入照片，逐格核对后再计算。照片仅在本机处理。</p>
-                    <div className="solve-empty-actions">
-                      <button className="cd-play" onClick={flow.openCapture}>拍摄 / 导入六面</button>
-                      <button type="button" className="cd-tool solve-sample-button" onClick={() => void loadSampleSolve()}>54步实测样片</button>
-                    </div>
-                    <small>颜色草稿可保存在本机；刷新后需重新导入照片。</small>
-                  </>
-                )}
-              </div>
-            )}
-            <span className="cd-stage-caption">
-              {status.playing
-                ? "MECHANICAL DEMONSTRATION"
-                : "拖动观察 · 双指缩放"}
-            </span>
-            <span className="cd-orientation-pill" aria-label="实物魔方当前持方中心色">
-              {orientationSummary}
-            </span>
+            </section>
           </div>
-          <section className="cd-player" aria-label="公式与播放控制">
-            <div className="cd-player-heading">
-              <span className="cd-kicker">{personal?"复原步骤":"原表公式"}</span>
-              <div className="cd-mode-switch" role="group" aria-label="演示节奏模式">
-                <button
-                  type="button"
-                  className={playbackMode === "teaching" ? "is-on" : ""}
-                  aria-pressed={playbackMode === "teaching"}
-                  onClick={() => switchPlaybackMode("teaching")}
-                >
-                  教学原速
-                </button>
-                <button
-                  type="button"
-                  className={playbackMode === "competition" ? "is-on" : ""}
-                  aria-pressed={playbackMode === "competition"}
-                  onClick={() => switchPlaybackMode("competition")}
-                >
-                  竞速
-                </button>
-                {playbackMode === "competition" && (
-                  <span className="cd-competition-duration" aria-label="当前竞速实测时长">
-                    实测 {(status.duration ?? 0).toFixed(2)}s
+
+          <aside
+            className="cd-steps-panel"
+            aria-label={personal ? "复原步骤与阶段拆解" : "公式步骤与阶段拆解"}
+          >
+            <div className="cd-steps-header">
+              <div className="cd-steps-title-row">
+                <div>
+                  <span className="cd-kicker">
+                    {personal
+                      ? "CFOP STAGE BREAKDOWN"
+                      : `${formula.case.stage} · ${formula.case.category}`}
                   </span>
-                )}
+                  <h2>{personal ? "分阶段复原步骤" : "分步动作拆解"}</h2>
+                </div>
+                <span className="cd-counter" aria-label="已完成步数与总步数">
+                  {(demonstrationAvailable ? status.completed : 0)
+                    .toString()
+                    .padStart(2, "0")}{" "}
+                  <i>/ {total.toString().padStart(2, "0")}</i>
+                </span>
               </div>
-              <div className="cd-variants">
-                {!personal&&getCaseFormulas(formula.case.id).length > 1 &&
-                  getCaseFormulas(formula.case.id).map((record) => (
-                    <button
-                      key={record.id}
-                      aria-pressed={formula.id === record.id}
-                      aria-label={`${record.label}，${isDemonstrationAvailable(record.id) ? "可播放" : "演示校准中"}`}
-                      onClick={() => choose(record.case, record.variant)}
-                    >
-                      {record.variant === 0 ? "主公式" : `替代式 ${record.variant}`} · {isDemonstrationAvailable(record.id) ? "可播放" : "校准中"}
-                    </button>
-                  ))}
-              </div>
-              <span className="cd-counter">
-                {(demonstrationAvailable ? status.completed : 0).toString().padStart(2, "0")}{" "}
-                <i>/ {total.toString().padStart(2, "0")}</i>
-              </span>
-            </div>
-            {personal?<div className="solve-sequence">{restore.source?<><div className="solve-phases">{restore.source.groups.filter(g=>g.end>g.start).map(g=><button key={g.index} disabled={!canOperate || (personal&&total===0)} aria-pressed={currentGroup===g.index} onClick={()=>{setLoopGroup(null);setUndoHint("");stage.current?.seek(g.start);}}>{restorePhaseNames[g.text]??g.text}</button>)}<button onClick={()=>exportSession(restore.source!.session)}>下载局面</button></div>{explainableSubstages.length > 0 && (<div className="solve-substages" aria-label="CFOP 子阶段分段拆解">{explainableSubstages.map(sub=>{const isActive=status.active>=sub.start&&status.active<sub.end;return(<div key={sub.id} className={`solve-substage-chip ${isActive?'is-active':''}`}><button type="button" className="solve-substage-jump" disabled={!canOperate} onClick={()=>{setLoopGroup(null);setUndoHint("");stage.current?.seek(sub.start);}}><b>{sub.title}</b><span>{sub.detail}</span></button>{sub.matchedCase&&(<button type="button" className="solve-substage-link" onClick={()=>{const matched=getCFOPCase(sub.matchedCase!.id);if(matched)choose(matched);}} aria-label={`对照标准库 ${sub.matchedCase.code}`}>标准库 {sub.matchedCase.code} ↗</button>)}</div>);})}</div>)}<div className="solve-tokens" aria-label="真实解序">{restore.source.steps.map((s,i)=><button key={i} disabled={!canOperate || (personal&&total===0)} aria-label={`定位到复原第 ${i+1} 个动作 ${showNotation(s.move.notation)} 前`} aria-current={status.active===i?'step':undefined} className={i<status.completed?'is-done':''} onClick={()=>{setLoopGroup(null);setUndoHint("");stage.current?.seek(i);}}>{showNotation(s.move.notation)}</button>)}</div>{total===0&&<p>输入局面已经还原，无需转层。</p>}</>:!motionFailed&&<p>录入 → 校正 → 核对 → 生成复原演示</p>}{restore.notice&&<p className="solve-record-note" role="status">{restore.notice}</p>}{restore.error&&!restore.capturing&&<p role="alert">{restore.error}</p>}</div>:<SourceAlgorithm
-              formula={formula} active={status.active} completed={status.completed} loopGroup={loopGroup} playable={canOperate}
-              onSeek={step=>{setLoopGroup(null);setUndoHint("");stage.current?.seek(step);}}/>}
-            <div className="cd-current">
-              <span
-                className={`cd-phase-dot ${status.playing ? "is-playing" : ""}`}
-              />
-              <span className="cd-finger">
-                {personal&&!restore.source?(motionFailed?"等待重试":"等待录入"):!demonstrationAvailable ? "资料预览" : status.completed === total
-                  ? (personal?"复原完成":"本段完成")
-                  : status.finger || "起始拿法"}
-              </span>
-              <p>
-                {undoHint ? (
-                  <span className="cd-undo-cue">{undoHint}</span>
-                ) : personal&&!restore.source?(motionFailed?"当前解序可直接恢复。":"先录入并核对六面颜色。"):!demonstrationAvailable ? <>演示校准中，可先对照原表。 <button className="cd-inline-link" onClick={() => openDrawer("details")}>识别与拿法</button></> : status.completed === total
-                  ? (personal?"六面已还原，可倒退到任一步重新观察。":"核对目标块与已完成部分，再从头跟做。")
-                  : status.instruction}
-              </p>
-              <span className="cd-phase">{personal&&!restore.source?(motionFailed?"恢复":"录入"):demonstrationAvailable ? status.phase : "校准中"}</span>
-            </div>
-            <div className="cd-scrubber">
-              <input
-                type="range"
-                className="cd-timeline-range"
-                aria-label="动作时间轴进度"
-                min={0}
-                max={Math.max(0.01, status.duration ?? 0.01)}
-                step={0.01}
-                value={Math.min(status.time ?? 0, Math.max(0.01, status.duration ?? 0.01))}
-                disabled={!canOperate || (personal && total === 0)}
-                onChange={(event) => {
-                  setUndoHint("");
-                  stage.current?.seekTime?.(Number(event.target.value));
-                }}
-              />
-              <span className="cd-scrubber-time">
-                {(status.time ?? 0).toFixed(1)}s / {(status.duration ?? 0).toFixed(1)}s
-              </span>
-            </div>
-            <div className="cd-controls">
-              <div className="cd-transport">
-                <button
-                  className="cd-icon"
-                  onClick={stepBackward}
-                  disabled={!canOperate || status.completed === 0}
-                  aria-label="上一步"
-                >
-                  <SkipBack size={19} />
-                </button>
-                <button
-                  className="cd-play"
-                  disabled={!canOperate || (personal&&total===0)}
-                  aria-label={
-                    personal&&!restore.source?(motionFailed?"复原演示不可用":"请先录入"):!demonstrationAvailable ? "演示校准中" : status.playing
-                      ? "暂停演示"
-                      : status.completed === total
-                        ? "重新播放"
-                        : "播放演示"
-                  }
-                  onClick={() => {
-                    setUndoHint("");
-                    if (status.playing) stage.current?.pause();
-                    else stage.current?.play();
-                  }}
-                >
-                  {status.playing ? (
-                    <Pause size={20} fill="currentColor" />
-                  ) : (
-                    <Play size={20} fill="currentColor" />
+
+              {!personal && (
+                <>
+                  {getCaseFormulas(formula.case.id).length > 1 && (
+                    <div className="cd-variants">
+                      {getCaseFormulas(formula.case.id).map((record) => (
+                        <button
+                          key={record.id}
+                          aria-pressed={formula.id === record.id}
+                          aria-label={`${record.label}，${isDemonstrationAvailable(record.id) ? "可播放" : "演示校准中"}`}
+                          onClick={() => choose(record.case, record.variant)}
+                        >
+                          {record.variant === 0
+                            ? "主公式"
+                            : `替代式 ${record.variant}`}{" "}
+                          · {isDemonstrationAvailable(record.id) ? "可播放" : "校准中"}
+                        </button>
+                      ))}
+                    </div>
                   )}
-                  <span>
-                    {personal&&!restore.source?(motionFailed?"等待重试":"等待录入"):!demonstrationAvailable ? "校准中" : status.playing
-                      ? "暂停"
-                      : status.completed === total
-                        ? "重播"
-                        : "播放"}
-                  </span>
-                </button>
-                <button
-                  className="cd-icon"
-                  onClick={stepForward}
-                  disabled={!canOperate || status.completed === total}
-                  aria-label="下一步"
-                >
-                  <SkipForward size={19} />
-                </button>
-              </div>
-              <div className="cd-play-options">
-                <label className="cd-speed">
-                  <span>速度</span>
-                  <select
-                    aria-label="演示速度"
-                    disabled={!demonstrationAvailable || playbackMode === "competition"}
-                    value={preferences.speed}
-                    onChange={(event) =>
-                      savePreferences({ speed: Number(event.target.value) })
-                    }
+                  <SourceAlgorithm
+                    formula={formula}
+                    active={status.active}
+                    completed={status.completed}
+                    loopGroup={loopGroup}
+                    playable={canOperate}
+                    onSeek={(step) => {
+                      setLoopGroup(null);
+                      setUndoHint("");
+                      stage.current?.seek(step);
+                    }}
+                  />
+                </>
+              )}
+
+              {personal && restore.source && (
+                <div className="solve-phases" role="group" aria-label="CFOP 阶段快速跳转">
+                  {restore.source.groups
+                    .filter((g) => g.end > g.start)
+                    .map((g) => (
+                      <button
+                        key={g.index}
+                        disabled={!canOperate || (personal && total === 0)}
+                        aria-pressed={currentGroup === g.index}
+                        onClick={() => {
+                          setLoopGroup(null);
+                          setUndoHint("");
+                          stage.current?.seek(g.start);
+                        }}
+                      >
+                        {restorePhaseNames[g.text] ?? g.text}
+                      </button>
+                    ))}
+                  <button
+                    type="button"
+                    onClick={() => exportSession(restore.source!.session)}
                   >
-                    <option value={1}>教学1×</option>
-                    <option value={0.6}>慢放0.6×</option>
-                    <option value={0.35}>细看0.35×</option>
-                    <option value={2}>快速2×</option>
-                  </select>
-                </label>
-                <button
-                  type="button"
-                  className={`cd-loop cd-follow-toggle ${followMode !== "off" && playbackMode === "teaching" ? "is-on" : ""}`}
-                  disabled={!canOperate || (personal && total === 0) || playbackMode === "competition"}
-                  aria-pressed={followMode !== "off" && playbackMode === "teaching"}
-                  aria-label="跟做自动停稳模式"
-                  onClick={() =>
-                    setFollowMode((cur) =>
-                      cur === "off" ? "step" : cur === "step" ? "group" : "off",
-                    )
-                  }
-                >
-                  <span>
-                    {playbackMode === "competition" || followMode === "off"
-                      ? "跟做:连续"
-                      : followMode === "step"
-                        ? "跟做:单步停"
-                        : "跟做:按组停"}
-                  </span>
-                </button>
-                <button
-                  className={`cd-loop ${loopGroup !== null || loopMode !== "off" ? "is-on" : ""}`}
-                  disabled={!canOperate || (personal&&total===0)}
-                  aria-pressed={loopGroup !== null || loopMode !== "off"}
-                  aria-label={
-                    loopGroup !== null || loopMode !== "off" ? "切换或取消循环模式" : "循环当前动作组"
-                  }
-                  onClick={() => {
-                    if (loopGroup === null && loopMode === "off") {
-                      setLoopGroup(currentGroup);
-                      setLoopMode("group");
-                    } else if (loopMode === "group") {
-                      setLoopGroup(null);
-                      setLoopMode("step");
-                    } else if (loopMode === "step") {
-                      setLoopGroup(null);
-                      setLoopMode("all");
-                    } else {
-                      setLoopGroup(null);
-                      setLoopMode("off");
-                    }
-                  }}
-                >
-                  <Repeat2 size={18} />
-                  <span>
-                    {loopGroup !== null
-                      ? `第 ${loopGroup + 1} 组`
-                      : loopMode === "step"
-                        ? "单步循环"
-                        : loopMode === "all"
-                          ? "整式循环"
-                          : "循环组"}
-                  </span>
-                </button>
-              </div>
+                    下载局面
+                  </button>
+                </div>
+              )}
+              {personal && restore.notice && (
+                <p className="solve-record-note" role="status">
+                  {restore.notice}
+                </p>
+              )}
+              {personal && restore.error && !restore.capturing && (
+                <p className="solve-record-error" role="alert">
+                  {restore.error}
+                </p>
+              )}
             </div>
-          </section>
+
+            <div
+              ref={stepsListRef}
+              className="cd-steps-scroll"
+              aria-label={personal ? "真实解序" : "原表分步列表"}
+            >
+              {personal && !restore.source ? (
+                <div className="cd-steps-empty">
+                  <p>
+                    {motionFailed
+                      ? "当前解序已保留，点击重试即可恢复完整步骤列表。"
+                      : "录入 → 校正 → 核对 → 生成十字 / F2L / OLL / PLL 分阶段复原步骤"}
+                  </p>
+                  <div className="cd-steps-empty-actions">
+                    <button
+                      type="button"
+                      className="cd-tool"
+                      onClick={() => void loadSampleSolve()}
+                    >
+                      载入 54 步实测样片预览
+                    </button>
+                  </div>
+                </div>
+              ) : personal && total === 0 ? (
+                <div className="cd-steps-empty">
+                  <p>输入局面已经还原，无需转层。</p>
+                </div>
+              ) : (
+                stepSections.map((sec) => {
+                  const isSectionActive =
+                    status.active >= sec.start &&
+                    status.active < sec.end &&
+                    status.completed < total;
+                  return (
+                    <section
+                      key={sec.id}
+                      className={`cd-stage-section ${isSectionActive ? "is-active" : ""}`}
+                    >
+                      <header className="cd-stage-section-header">
+                        <button
+                          type="button"
+                          className="cd-stage-section-jump"
+                          disabled={!canOperate}
+                          onClick={() => {
+                            setLoopGroup(null);
+                            setUndoHint("");
+                            stage.current?.seek(sec.start);
+                          }}
+                        >
+                          <span className="cd-stage-badge">{sec.stageBadge}</span>
+                          <div className="cd-stage-section-titles">
+                            <strong>{sec.title}</strong>
+                            <span>{sec.detail}</span>
+                          </div>
+                          <span className="cd-stage-range">
+                            {String(sec.start + 1).padStart(2, "0")}–
+                            {String(sec.end).padStart(2, "0")}
+                          </span>
+                        </button>
+                        {sec.matchedCase && (
+                          <button
+                            type="button"
+                            className="solve-substage-link"
+                            onClick={() => {
+                              const matched = getCFOPCase(sec.matchedCase!.id);
+                              if (matched) choose(matched);
+                            }}
+                            aria-label={`对照标准库 ${sec.matchedCase.code}`}
+                          >
+                            标准库 {sec.matchedCase.code} ↗
+                          </button>
+                        )}
+                      </header>
+                      <div className="cd-stage-steps">
+                        {sec.steps.map((step) => {
+                          const idx = step.index;
+                          const isCurrent =
+                            status.active === idx && status.completed < total;
+                          const isDone = idx < status.completed;
+                          return (
+                            <button
+                              key={idx}
+                              type="button"
+                              data-step-index={idx}
+                              disabled={!canOperate || (personal && total === 0)}
+                              aria-current={status.active === idx ? "step" : undefined}
+                              aria-label={
+                                personal
+                                  ? `定位到复原第 ${idx + 1} 个动作 ${showNotation(step.move.notation)} 前`
+                                  : `定位到原表第 ${idx + 1} 个动作 ${showNotation(step.move.notation)} 前`
+                              }
+                              className={`cd-step-row ${isCurrent ? "is-current" : ""} ${isDone ? "is-done" : ""}`}
+                              onClick={() => {
+                                setLoopGroup(null);
+                                setUndoHint("");
+                                stage.current?.seek(idx);
+                              }}
+                            >
+                              <span className="cd-step-num">
+                                {String(idx + 1).padStart(2, "0")}
+                              </span>
+                              <code
+                                className={`cd-step-notation ${step.hint?.color ? `cd-${step.hint.color}` : ""}`}
+                              >
+                                {showNotation(step.move.notation)}
+                              </code>
+                              <span className="cd-step-desc">
+                                {describeStepMove(step.move, step.hint)}
+                              </span>
+                              {sec.matchedCase && idx === sec.start && (
+                                <span className="cd-step-case-badge">
+                                  {sec.matchedCase.code}
+                                </span>
+                              )}
+                              {isCurrent && (
+                                <span className="cd-step-live">
+                                  {status.finger || status.phase}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  );
+                })
+              )}
+            </div>
+          </aside>
         </main>
       </div>
-      {!personal&&drawer && (compact || drawer === "details") && (
+      {!personal && drawer && (
         <div className="cd-modal">
           <button
             className="cd-scrim"
