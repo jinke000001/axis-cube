@@ -1,5 +1,6 @@
 import { AmbientLight, ACESFilmicToneMapping, BufferGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, EdgesGeometry, GridHelper, Group, HemisphereLight, LineBasicMaterial, LineSegments, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, Quaternion, RingGeometry, Scene, Vector3, WebGLRenderer } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CubeModel, type CubeFocusMode } from '../scene/cube-model';
 import { MechanicalArm } from '../scene/arm';
@@ -14,7 +15,9 @@ let sharedHandsPromise: Promise<Group> | null = null;
 
 export function preloadWujiHandsModel(): Promise<Group> {
   if (!sharedHandsPromise) {
-    sharedHandsPromise = new GLTFLoader()
+    const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
+    sharedHandsPromise = loader
       .loadAsync(HANDS_MODEL_URL)
       .then((gltf) => gltf.scene)
       .catch((err) => {

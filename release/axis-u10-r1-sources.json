@@ -1,6 +1,6 @@
 {
   "version": "axis-u10-r1",
-  "artifactIdentity": "7d4e4e0230e45fe8b36405710bfb9aa0bb31a671ea12136896c2e56f43b9ca67",
+  "artifactIdentity": "a1572ca114451bbf606e806b111890bd18711f05355445fbad8de322282faa5d",
   "sources": {
     "c114-r1": "2f9fcae3944982fa30eb6c03ddc05f924a7be68a60ecc0bf0b31dcb969dadc5e",
     "exhibition-u8-r1": "28efa5658973066992183e9812742d733213b5ef05c01006f193576f6a739849"
@@ -70,7 +70,7 @@
     "public/licenses/wuji-models.txt": "38b27e3155e0c1c8d6f3e909e7a00359a302085dfd9ae963b52a91cbbe25afa3",
     "public/models/wuji-teaching/LICENSE.txt": "38b27e3155e0c1c8d6f3e909e7a00359a302085dfd9ae963b52a91cbbe25afa3",
     "public/models/wuji-teaching/manifest.json": "2d20a719dfca571e9d59dcc038ee90c108853fc0e55cd7b48031f9010dfcb528",
-    "public/models/wuji-teaching/wuji-teaching-hands.glb": "02a351a0f52e937e6eed529011b618bee70e45cecf91144872e474469e113c8b",
+    "public/models/wuji-teaching/wuji-teaching-hands.glb": "b43bec42dddac4395f4473f444aa1a9aa60c0a88f1ffa8225ec452aa7f3f12e9",
     "public/vendor/opencv/opencv-4.13.0.js": "e6c3d2f227e51db10f00532d86881940cb74cff3cf1aac3f59feff2292a004da",
     "release-u8-r1.vite.config.ts": "ec59529c028daf941c6c300229c93d1818c28babdcc8bb2398d39d2d951647bf",
     "release-u9-r1.vite.config.ts": "87785ab059325eb647c7f75dac5a1d13defdd32df941f0814488a51379f96239",
@@ -256,7 +256,7 @@
     "src/wuji-samples/upper-seam-handoff.ts": "8a107e28c9fa07b2e0dfa3df9569ba180e0f22979cdc65ae459cde9fbca4889d",
     "src/wuji-samples/upper-support-handoff.ts": "03cccc65c3ef7f2943d29eb832639fd8b8abf40bdb6e967dbf66d26878ad0b75",
     "src/wuji-samples/upper-wide-phrase.ts": "b031b1b8bb440b4192df1575264d1b216b574e7adcc9518fd12087a60a910f50",
-    "src/wuji-samples/view.ts": "5cd516c62711d589632bce6e8a9cbf3cf9852a611264089746dfe0296bf3bd86",
+    "src/wuji-samples/view.ts": "1a54b11efa748d712e935ef00e1479421ead829baf67cfcbfc0dc246b627cd22",
     "src/wuji-samples/whole-axis.ts": "131e416f7e4403021a3527854b617d3968335ffccc3315882a165705a6413405",
     "src/wuji-samples/whole-yaw-exit-handoff.ts": "30c106bf4c5a539e56592793c249ce9c33a0a1d964979310987cf0fe3c0a7215",
     "src/wuji-samples/whole-yaw.ts": "f8fe5f61781af7616591ebdf31f37e25064c02d9ac8c38dd435e60ed28f6e8c2",
