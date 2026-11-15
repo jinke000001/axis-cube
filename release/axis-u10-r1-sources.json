@@ -1,6 +1,6 @@
 {
   "version": "axis-u10-r1",
-  "artifactIdentity": "78a6f227cc69f44f262587bf4b6e2744cc3f115735334cf944d3ba3630a852bd",
+  "artifactIdentity": "b8149dff988e8365ac3bbc977bc97f1b1e7428022cbd462e7083dd3617e35baa",
   "sources": {
     "c114-r1": "2f9fcae3944982fa30eb6c03ddc05f924a7be68a60ecc0bf0b31dcb969dadc5e",
     "exhibition-u8-r1": "28efa5658973066992183e9812742d733213b5ef05c01006f193576f6a739849"
@@ -166,9 +166,9 @@
     "src/wuji-exhibition-u8-r1/runtime-demonstrations.json": "bc5357ea3f34b37173701d521bb498d85740275309ee00cc31f4d0209f680bea",
     "src/wuji-exhibition-u8-r1/solve.css": "124a5fc2be3d894bbd5f5b480a527728c2638858eec393824664c14154e06007",
     "src/wuji-exhibition-u8-r1/teaching-wording.ts": "9bfbc78dc980aeb3d217193436a99ffe0484c6eeda816021b49d7bfc34cbdede",
-    "src/wuji-exhibition-u9-r1/ExhibitionApp.tsx": "4bcfcc5cbd8ec8e11fd435e39c63b6a3517e5b4c1517a0b8683f9f459a4607b1",
+    "src/wuji-exhibition-u9-r1/ExhibitionApp.tsx": "6d37356e9624ae5ccccdd90183b640b921eb97ba594f186c8bc3c5bbcea157e5",
     "src/wuji-exhibition-u9-r1/main.tsx": "f4bc63af3341f5cc844abcabcf93f1fab2b92c07f52a281ff851183c401ad168",
-    "src/wuji-exhibition-u9-r1/mobile-capture.css": "bcbd6b91e70fd157f23664fe8ae10e34b0c5e66f8c442699d916a431b16cd58f",
+    "src/wuji-exhibition-u9-r1/mobile-capture.css": "3fe74624984c95a592c2bafd2397e014f1adeca14b192eb26e0cd41c6bd05c01",
     "src/wuji-exhibition-u9-r1/showcase-presets.ts": "0ae61914baf0be2d684985d448ece881bb1cb087937272405d1d29cc78132476",
     "src/wuji-exhibition-u9-r1/step-descriptions.ts": "ab8c0d52fe308fd06a5b0060f5d8bd2ed0c14bf77b6110364fbfa40fd0ccf57f",
     "src/wuji-samples/back-flick.ts": "d5569eb294edb0a2965c9ea70e9c10c35f9c9e7b6dc2da785cbfa2d4014d8806",
