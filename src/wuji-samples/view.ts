@@ -34,7 +34,7 @@ if (typeof window !== 'undefined' && typeof window.location?.origin === 'string'
 
 export class WujiSampleView {
   readonly scene=new Scene();
-  readonly camera=new PerspectiveCamera(36,1,.01,16);
+  readonly camera=new PerspectiveCamera(36,1,.01,24);
   readonly renderer=new WebGLRenderer({antialias:true,alpha:true});
   readonly cube=new CubeModel();
   palette:Palette=DEFAULT_PALETTE;
@@ -71,7 +71,7 @@ export class WujiSampleView {
     this.renderer.toneMapping=ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.25;
     this.renderer.domElement.setAttribute('role','img');this.renderer.domElement.setAttribute('aria-label','真实早期白色机械手三维样片，可拖动查看');
     host.append(this.renderer.domElement);
-    this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.target.copy(CENTER);this.controls.enablePan=false;this.controls.enableDamping=false;this.controls.minDistance=.25;this.controls.maxDistance=5;this.controls.maxPolarAngle=Math.PI*.9;
+    this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.target.copy(CENTER);this.controls.enablePan=false;this.controls.enableDamping=false;this.controls.minDistance=.25;this.controls.maxDistance=12;this.controls.maxPolarAngle=Math.PI*.9;
     this.scene.add(new AmbientLight('#e2ebec',.6),new HemisphereLight('#dfeeff','#1b201e',2));
     for(const [idx,[color,intensity,position]] of ([['#fff3df',3,[.6,1,.7]],['#9dcde8',2,[-.6,.8,-.4]],['#ffffff',1,[0,.2,-.6]]] as const).entries()){const l=new DirectionalLight(color,intensity);l.position.set(position[0],position[1],position[2]);if(idx===0)this.keyLight=l;if(idx===1)this.rimLight=l;this.scene.add(l);}
     this.initContactIndicators();
@@ -202,16 +202,25 @@ export class WujiSampleView {
   }
   setOrthoCut(cut:'off'|'front'|'top'|'side') {
     if(cut==='off')return;
-    const aspectScale=this.camera.aspect<1?Math.min(2.6,1.12/Math.max(.40,this.camera.aspect)):1;
+    const rect=this.host.getBoundingClientRect();
+    if(rect.width>0&&rect.height>0){
+      const hostAspect=rect.width/rect.height;
+      if(Math.abs(this.camera.aspect-hostAspect)>1e-4){
+        this.camera.aspect=hostAspect;
+      }
+    }
+    const aspect=Math.max(.36,this.camera.aspect||1);
+    const aspectScale=aspect<1?Math.min(5.2,1.95/aspect):1;
     this.camera.fov=15;
     if(cut==='front'){
       this.camera.position.set(0,.355,1.56*aspectScale);
       this.controls.target.set(0,.355,0);
     }else if(cut==='top'){
-      this.camera.position.set(0,.34+1.38*aspectScale,.04);
+      const topDist=aspect<1?1.52*aspectScale:1.38;
+      this.camera.position.set(0,.34+topDist,.04*aspectScale);
       this.controls.target.set(0,.34,0);
     }else if(cut==='side'){
-      this.camera.position.set(1.56*aspectScale,.36,.02);
+      this.camera.position.set(1.56*aspectScale,.35+.01*aspectScale,.02*aspectScale);
       this.controls.target.set(0,.35,0);
     }
     this.camera.updateProjectionMatrix();

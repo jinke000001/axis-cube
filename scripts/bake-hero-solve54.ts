@@ -21,6 +21,31 @@ function toInt16Q(n: number): number {
   return q;
 }
 
+const { readFileSync } = await import("node:fs");
+const rigLimitsRaw = JSON.parse(readFileSync(resolve("src/scene/finger-rig.json"), "utf8")) as {
+  sides: Record<string, { joints: Array<{ name: string; type: string; lower: number; upper: number }> }>;
+};
+const jointLimits = new Map<string, { lower: number; upper: number }>();
+for (const side of Object.values(rigLimitsRaw.sides)) {
+  for (const joint of side.joints) {
+    if (joint.type !== "fixed") {
+      jointLimits.set(joint.name, { lower: joint.lower, upper: joint.upper });
+    }
+  }
+}
+
+function toJointInt16Q(name: string, n: number): number {
+  let q = toInt16Q(n);
+  const lim = jointLimits.get(name);
+  if (lim) {
+    const minQ = Math.ceil(lim.lower * INT16_SCALE);
+    const maxQ = Math.floor(lim.upper * INT16_SCALE);
+    if (q < minQ) q = minQ;
+    if (q > maxQ) q = maxQ;
+  }
+  return q;
+}
+
 const src = getShowcaseRestoreSource();
 const comp = compileCompetitionProgram(src.program, { personal: true });
 const substages = buildExplainableSubstages(
@@ -57,17 +82,16 @@ function internContacts(c: FingerContact[]): number {
 const poseInt16: number[] = [];
 const poseMap = new Map<string, number>();
 function internHand(h: HandPose, keys: string[]): number {
-  const rawArr = [
-    h.position.x,
-    h.position.y,
-    h.position.z,
-    h.quaternion.x,
-    h.quaternion.y,
-    h.quaternion.z,
-    h.quaternion.w,
-    ...keys.map((k) => h.joints[k]),
+  const qArr = [
+    toInt16Q(h.position.x),
+    toInt16Q(h.position.y),
+    toInt16Q(h.position.z),
+    toInt16Q(h.quaternion.x),
+    toInt16Q(h.quaternion.y),
+    toInt16Q(h.quaternion.z),
+    toInt16Q(h.quaternion.w),
+    ...keys.map((k) => toJointInt16Q(k, h.joints[k])),
   ];
-  const qArr = rawArr.map(toInt16Q);
   const k = qArr.join(",");
   let id = poseMap.get(k);
   if (id === undefined) {

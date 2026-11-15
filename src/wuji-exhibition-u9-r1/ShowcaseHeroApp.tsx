@@ -4,10 +4,15 @@ import type { DemonstratorHandle, DemonstratorStatus, FormulaRecord } from "../d
 import TeachingStage, { type StageOrthoCut } from "../wuji-exhibition-u8-r1/TeachingStage";
 import { preloadWujiHandsModel } from "../wuji-samples/view";
 import type { HeroStageRestoreSource } from "./hero-solve54-data";
+import {
+  type HeroCutPhase,
+  isHeroCutPhase,
+  scheduleHeroIntroSequence,
+  shouldAutoStartHeroSolve,
+} from "./hero-intro";
 
 const LazyXrayPostprocess = lazy(() => import("./XrayPostprocess"));
 
-type HeroCutPhase = "black" | "xray-front" | "xray-top-exploded" | "xray-side" | "solve";
 type HeroShowcaseKey = "solve-54" | "gan-pll-08" | "gan-pll-21";
 
 const HERO_EMPTY_STATUS: DemonstratorStatus = {
@@ -58,13 +63,7 @@ function loadHeroSolve54Data(): Promise<HeroStageRestoreSource> {
 function resolveInitialCutPhase(runKey: number, prefersReducedMotion: boolean): HeroCutPhase {
   if (runKey === 0) {
     const pinned = new URLSearchParams(window.location.search).get("heroCut");
-    if (
-      pinned === "black" ||
-      pinned === "xray-front" ||
-      pinned === "xray-top-exploded" ||
-      pinned === "xray-side" ||
-      pinned === "solve"
-    ) {
+    if (isHeroCutPhase(pinned)) {
       return pinned;
     }
   }
@@ -174,16 +173,11 @@ export default function ShowcaseHeroApp({
     return () => window.clearTimeout(timer);
   }, [status.playing, status.time]);
 
+  const solveAutoStartedRef = useRef(false);
+
   useEffect(() => {
     const pinned = new URLSearchParams(window.location.search).get("heroCut");
-    if (
-      runKey === 0 &&
-      (pinned === "black" ||
-        pinned === "xray-front" ||
-        pinned === "xray-top-exploded" ||
-        pinned === "xray-side" ||
-        pinned === "solve")
-    ) {
+    if (runKey === 0 && isHeroCutPhase(pinned)) {
       setHeroCutPhase(pinned);
       return;
     }
@@ -197,34 +191,20 @@ export default function ShowcaseHeroApp({
       }
       return;
     }
+    solveAutoStartedRef.current = false;
     setHeroCutPhase("black");
     setHeroFlash(false);
-    const timers: number[] = [];
+    const flashTimers: number[] = [];
     const pulseFlash = () => {
       setHeroFlash(true);
-      timers.push(window.setTimeout(() => setHeroFlash(false), 80));
+      flashTimers.push(window.setTimeout(() => setHeroFlash(false), 80));
     };
-    // Hard cuts spaced 800ms apart (1.25 Hz, strictly < 3 Hz photosensitivity threshold)
-    timers.push(
-      window.setTimeout(() => {
+    const cancelIntro = scheduleHeroIntroSequence({
+      onCut: (phase) => {
         pulseFlash();
-        setHeroCutPhase("xray-front");
-      }, 350),
-    );
-    timers.push(
-      window.setTimeout(() => {
-        pulseFlash();
-        setHeroCutPhase("xray-top-exploded");
-      }, 1150),
-    );
-    timers.push(
-      window.setTimeout(() => {
-        pulseFlash();
-        setHeroCutPhase("xray-side");
-      }, 1950),
-    );
-    timers.push(
-      window.setTimeout(() => {
+        setHeroCutPhase(phase);
+      },
+      onComplete: () => {
         setHeroFlash(false);
         setHeroCutPhase("solve");
         try {
@@ -234,12 +214,42 @@ export default function ShowcaseHeroApp({
         }
         stage.current?.seek(0);
         stage.current?.play();
-      }, 2750),
-    );
+      },
+    });
     return () => {
-      timers.forEach((id) => window.clearTimeout(id));
+      cancelIntro();
+      flashTimers.forEach((id) => window.clearTimeout(id));
     };
   }, [runKey, prefersReducedMotion]);
+
+  useEffect(() => {
+    const pinned = new URLSearchParams(window.location.search).get("heroCut");
+    const isPinned = runKey === 0 && isHeroCutPhase(pinned);
+    if (!isPinned && heroCutPhase !== "solve" && status.error) {
+      // Never remain trapped on an X-ray ortho cut if the stage reports a runtime error.
+      setHeroFlash(false);
+      setHeroCutPhase("solve");
+      return;
+    }
+    if (heroCutPhase !== "solve") {
+      solveAutoStartedRef.current = false;
+      return;
+    }
+    if (
+      shouldAutoStartHeroSolve({
+        phase: heroCutPhase,
+        pinned: isPinned,
+        ready: status.ready,
+        playing: status.playing,
+        error: status.error,
+        autoStarted: solveAutoStartedRef.current,
+      })
+    ) {
+      solveAutoStartedRef.current = true;
+      stage.current?.seek(0);
+      stage.current?.play();
+    }
+  }, [runKey, heroCutPhase, status.ready, status.playing, status.error]);
 
   const effectiveXrayMode = heroCutPhase !== "solve";
   const effectiveOrthoCut: StageOrthoCut =

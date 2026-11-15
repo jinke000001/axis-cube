@@ -3,6 +3,7 @@ import { getHeroSolve54RestoreSource } from "./hero-solve54-data";
 import { getShowcaseRestoreSource } from "./showcase-presets";
 import { compileCompetitionProgram } from "../scene/finger-cadence";
 import { buildExplainableSubstages } from "../core/cfop-case-matcher";
+import fingerRig from "../scene/finger-rig.json";
 
 describe("hero-solve54 pre-baked data", () => {
   it("matches live compileCompetitionProgram(getShowcaseRestoreSource()) within tight geometric tolerances", () => {
@@ -79,5 +80,53 @@ describe("hero-solve54 pre-baked data", () => {
     expect(maxRotErr).toBeLessThan(0.015);
     expect(maxJointErr).toBeLessThan(0.006);
     expect(maxAngErr).toBeLessThan(0.004);
+  });
+
+  it("keeps every sampled joint value within finger-rig URDF limits across the full duration and all segments", () => {
+    const limits = new Map<string, { lower: number; upper: number }>();
+    for (const side of [fingerRig.sides.left, fingerRig.sides.right]) {
+      for (const joint of side.joints) {
+        if (joint.type !== "fixed") {
+          limits.set(joint.name, { lower: joint.lower, upper: joint.upper });
+        }
+      }
+    }
+
+    const baked = getHeroSolve54RestoreSource();
+    const comp = baked.competitionProgram;
+    const sampleTimes = new Set<number>([0, comp.duration]);
+    const steps60Hz = Math.ceil(comp.duration * 120);
+    for (let i = 0; i <= steps60Hz; i++) {
+      sampleTimes.add((i / steps60Hz) * comp.duration);
+    }
+    let cursor = 0;
+    for (const seg of comp.segments) {
+      sampleTimes.add(cursor);
+      sampleTimes.add(cursor + seg.duration * 0.5);
+      sampleTimes.add(cursor + Math.max(0, seg.duration - 1e-6));
+      cursor += seg.duration;
+    }
+
+    const violations: string[] = [];
+    for (const t of sampleTimes) {
+      const frame = comp.sample(t);
+      for (const pose of [frame.left, frame.right]) {
+        for (const [name, value] of Object.entries(pose.joints ?? {})) {
+          const lim = limits.get(name);
+          expect(lim, `missing rig limit for ${name}`).toBeDefined();
+          if (
+            !Number.isFinite(value) ||
+            value < lim!.lower - 1e-9 ||
+            value > lim!.upper + 1e-9
+          ) {
+            violations.push(
+              `t=${t.toFixed(4)} ${name}=${value} outside [${lim!.lower}, ${lim!.upper}]`,
+            );
+          }
+        }
+      }
+    }
+
+    expect(violations).toEqual([]);
   });
 });

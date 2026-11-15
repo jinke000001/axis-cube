@@ -1,6 +1,6 @@
 {
   "version": "axis-u10-r1",
-  "artifactIdentity": "6d48de1c3628c6cfee560c9c7b7c9c8bf81fe9081080ce75ebe90a07edf929d9",
+  "artifactIdentity": "91998ce057152d72b7e8f9f97180b6cacef70ed9eb41e08b4d3ba145105888a5",
   "sources": {
     "c114-r1": "2f9fcae3944982fa30eb6c03ddc05f924a7be68a60ecc0bf0b31dcb969dadc5e",
     "exhibition-u8-r1": "28efa5658973066992183e9812742d733213b5ef05c01006f193576f6a739849"
@@ -171,12 +171,13 @@
     "src/wuji-exhibition-u8-r1/teaching-wording.ts": "9bfbc78dc980aeb3d217193436a99ffe0484c6eeda816021b49d7bfc34cbdede",
     "src/wuji-exhibition-u9-r1/AppShell.tsx": "604c331487aeeb3e780435253c4fd2556c80a7bd805952f9f6d4e0dc5a4a000c",
     "src/wuji-exhibition-u9-r1/ExhibitionApp.tsx": "dc63243480423fffe37516c79521fb26eea4da9e19cfa5a3fcff20e5760f560b",
-    "src/wuji-exhibition-u9-r1/ShowcaseHeroApp.tsx": "bb8aec61120761af34ef939df9de7ffc14063a4d5a6987916c5fa76a933377a3",
+    "src/wuji-exhibition-u9-r1/ShowcaseHeroApp.tsx": "fa2d56b946d91f02cc7f88d7eac338e4b37ef2742228b2f28ee06be23958fec5",
     "src/wuji-exhibition-u9-r1/XrayPostprocess.tsx": "9b24a44a250eefc747136f823d6a6158c9c9b05cd616e99e14a016d5f278bda1",
     "src/wuji-exhibition-u9-r1/compact-demonstrations.json": "211c534bb6d0f7b40ed70682f547d89fc69bf6208affd3e078ca7e126c41fbfd",
     "src/wuji-exhibition-u9-r1/hero-cfop-loader.ts": "1041cf669aeb0bd41f8bd64b37613d39dbe6ec78008e150913fde146fb828f49",
+    "src/wuji-exhibition-u9-r1/hero-intro.ts": "a7d9597b074a3e78d3eb919906c85ad39c5f45121d0afb071e8f21da207a4b76",
     "src/wuji-exhibition-u9-r1/hero-solve54-data.ts": "0bd2689d20bf8b107e0554287e9e1d7f03f76de6c894ac98290496629b03ff88",
-    "src/wuji-exhibition-u9-r1/hero-solve54.baked.json": "898c23a987343e4372646d7a91d38f9614f21dd3de1534e5d4de97ce7e7f7d77",
+    "src/wuji-exhibition-u9-r1/hero-solve54.baked.json": "a3699bed05735fb3b6a42cd3911e0e727b8391bcca3ef8b7ef9fde9b0086672d",
     "src/wuji-exhibition-u9-r1/library-availability.ts": "228bee190416e3d6f64f99e330c014432d5ccfc2f1bb4c227852c4089951902e",
     "src/wuji-exhibition-u9-r1/main.tsx": "4c7c39e913f7803eb55b2a4c8abb828eb4b35d386b597accf64b6cc1c2a10304",
     "src/wuji-exhibition-u9-r1/mobile-capture.css": "5ae7ba25dbe7be935ad282adfbca9689ab79b07502eb95c9ac17aae9dcc0d08c",
@@ -273,7 +274,7 @@
     "src/wuji-samples/upper-seam-handoff.ts": "8a107e28c9fa07b2e0dfa3df9569ba180e0f22979cdc65ae459cde9fbca4889d",
     "src/wuji-samples/upper-support-handoff.ts": "03cccc65c3ef7f2943d29eb832639fd8b8abf40bdb6e967dbf66d26878ad0b75",
     "src/wuji-samples/upper-wide-phrase.ts": "b031b1b8bb440b4192df1575264d1b216b574e7adcc9518fd12087a60a910f50",
-    "src/wuji-samples/view.ts": "3451e9828319364f39530bfddf14c331e54ab52e4f641d7ebfdcbe3f64955f71",
+    "src/wuji-samples/view.ts": "91bc81c870e985471de1aff415a0d5af766bb491bf9a4376dabefefae68588f8",
     "src/wuji-samples/whole-axis.ts": "131e416f7e4403021a3527854b617d3968335ffccc3315882a165705a6413405",
     "src/wuji-samples/whole-yaw-exit-handoff.ts": "30c106bf4c5a539e56592793c249ce9c33a0a1d964979310987cf0fe3c0a7215",
     "src/wuji-samples/whole-yaw.ts": "f8fe5f61781af7616591ebdf31f37e25064c02d9ac8c38dd435e60ed28f6e8c2",
