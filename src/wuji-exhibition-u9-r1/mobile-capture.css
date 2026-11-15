@@ -1253,38 +1253,40 @@
   html:has(.cd-app:not(.is-hero)),
   body:has(.cd-app:not(.is-hero)),
   #root:has(.cd-app:not(.is-hero)) {
-    height: auto;
-    min-height: 100%;
-    overflow-y: auto;
+    height: auto !important;
+    min-height: 100% !important;
+    overflow: visible !important;
+    overflow-x: clip !important;
   }
 
   .cd-app:not(.is-hero) {
-    height: auto;
+    display: flex !important;
+    flex-direction: column !important;
+    height: auto !important;
     min-height: 100svh;
-    grid-template-rows: auto minmax(0, 1fr);
-    overflow: visible;
+    overflow: visible !important;
   }
 
   .cd-app:not(.is-hero) .cd-workspace {
-    display: block;
-    height: auto;
-    overflow: visible;
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
   }
 
   .cd-app:not(.is-hero) .cd-main {
-    display: flex;
-    flex-direction: column;
-    height: auto;
-    overflow: visible;
+    display: flex !important;
+    flex-direction: column !important;
+    height: auto !important;
+    overflow: visible !important;
   }
 
   .cd-app:not(.is-hero) .cd-stage-column {
     position: sticky;
     top: 0;
-    z-index: 6;
-    height: 55svh;
-    min-height: 340px;
-    max-height: 540px;
+    z-index: 8;
+    height: 54svh;
+    min-height: 330px;
+    max-height: 520px;
     border-bottom: 1px solid var(--cd-line);
     background: #000;
     overflow: visible;
@@ -1293,37 +1295,41 @@
   .cd-app:not(.is-hero) .cd-steps-panel {
     border-left: 0;
     min-height: 52svh;
-    height: auto;
-    overflow: visible;
+    height: auto !important;
+    overflow: visible !important;
   }
 
   .cd-app:not(.is-hero) .cd-steps-scroll {
-    overflow: visible;
-    max-height: none;
-    flex: none;
+    overflow: visible !important;
+    max-height: none !important;
+    flex: none !important;
+  }
+
+  .cd-app:not(.is-hero) .cd-step-row {
+    scroll-margin-top: 56svh;
   }
 
   .cd-stage-top {
-    padding: 8px 14px;
-    gap: 8px;
+    padding: 6px 12px;
+    gap: 6px;
   }
 
   .cd-stage-top h1 {
-    font-size: 15px;
-    margin-top: 2px;
+    font-size: 14px;
+    margin-top: 1px;
   }
 
   .cd-stage-transport.cd-player {
-    padding: 6px 14px 8px;
+    padding: 5px 12px 7px;
     gap: 4px;
   }
 
   .cd-transport-bar {
-    gap: 8px;
+    gap: 6px;
   }
 
   .cd-transport-bar .cd-scrubber {
-    min-width: 110px;
+    min-width: 100px;
   }
 }
 
@@ -1331,41 +1337,99 @@
 @media (max-width: 1199px) and (orientation: landscape) {
   .cd-main,
   .is-personal .cd-main {
-    grid-template-columns: minmax(0, 60fr) minmax(300px, 40fr);
-    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 60fr) minmax(290px, 40fr) !important;
+    grid-template-rows: minmax(0, 1fr) !important;
   }
 
   .cd-stage-column {
-    grid-column: 1;
-    grid-row: 1;
-    grid-template-rows: auto minmax(120px, 1fr) auto;
-  }
-
-  .cd-steps-panel {
-    grid-column: 2;
-    grid-row: 1;
-    height: 100%;
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto minmax(120px, 1fr) auto !important;
   }
 
   .cd-stage-top {
-    padding: 6px 14px;
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    padding: 4px 12px !important;
+  }
+
+  .cd-viewport {
+    grid-column: 1 !important;
+    grid-row: 2 !important;
+  }
+
+  .cd-stage-transport.cd-player {
+    grid-column: 1 !important;
+    grid-row: 3 !important;
+    border-left: 0 !important;
+    border-top: 1px solid var(--cd-line) !important;
+    padding: 4px 12px 6px !important;
+    gap: 3px !important;
+  }
+
+  .cd-steps-panel {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    height: 100% !important;
   }
 
   .cd-stage-top h1 {
-    font-size: 14px;
+    font-size: 13px;
     margin: 0 0 0 8px;
     display: inline;
   }
 
-  .cd-stage-transport.cd-player {
-    padding: 6px 14px;
-    gap: 4px;
+  .cd-stage-transport .cd-current {
+    min-height: 18px;
+    padding: 0 0 2px;
+    font-size: 11px;
   }
 
-  .cd-stage-transport .cd-current {
-    min-height: 22px;
-    padding: 0 0 3px;
+  .cd-transport-bar {
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  .cd-transport-bar .cd-play {
+    min-width: 44px;
+    height: 30px;
+    padding: 0 8px;
+  }
+
+  .cd-transport-bar .cd-scrubber {
+    min-width: 80px;
+  }
+
+  .cd-steps-header {
+    padding: 8px 12px 6px;
+    gap: 5px;
+  }
+
+  .cd-steps-header .solve-phases {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .cd-steps-header .solve-phases::-webkit-scrollbar {
+    display: none;
+  }
+
+  .cd-steps-header .solve-phases button {
     font-size: 11px;
+    padding: 3px 8px;
+    white-space: nowrap;
+  }
+
+  .cd-steps-title-row h2 {
+    font-size: 14px;
+    margin: 2px 0 0;
+  }
+
+  .cd-steps-scroll {
+    padding: 8px 10px 18px;
+    gap: 10px;
   }
 }
 
@@ -1820,16 +1884,24 @@
 
 .cd-hero-pill {
   border-radius: 0 !important;
-  background: rgba(0, 0, 0, 0.85);
+  background: rgba(0, 0, 0, 0.92);
   border: 1px solid var(--nd-line);
-  color: var(--nd-gray-400);
+  color: #c8c8cf;
   font-family: var(--nd-mono);
 }
 
 .cd-hero-pill.is-accent {
-  background: rgba(255, 59, 48, 0.14);
+  background: rgba(20, 4, 4, 0.94);
   border-color: var(--nd-accent);
-  color: var(--nd-accent);
+  color: #ff6961;
+  font-weight: 600;
+}
+
+.cd-hero-bottom {
+  position: relative;
+  z-index: 6;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.86) 28%, rgba(0, 0, 0, 0.96) 100%);
+  padding-top: 18px;
 }
 
 .cd-hero-copy p {

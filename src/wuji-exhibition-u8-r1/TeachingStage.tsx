@@ -67,13 +67,13 @@ const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function N
    // Fit the hand/cube workspace only on a real resize or preset change.
    // User orbit/zoom and document scrolling keep their camera unchanged.
    const distance=view.camera.position.distanceTo(view.controls.target);
-   const span=heroModeNow?(view.camera.aspect<.78?.275:.25):.28;
-   view.camera.fov=Math.max(heroModeNow?32:34,2*Math.atan(span/(2*distance*view.camera.aspect))*180/Math.PI);
+   const span=heroModeNow?(view.camera.aspect<.78?.34:.32):.28;
+   view.camera.fov=Math.max(34,2*Math.atan(span/(2*distance*view.camera.aspect))*180/Math.PI);
    view.camera.updateProjectionMatrix();
   };
   const applyView=(name:'solver'|'side'|'back')=>{
    viewName=name;fittedFront=false;fittedLeft=false;fittedForwardTop=false;fittedMiddleWhole=false;fittedMiddleTip=false;fittedRing=false;fittedLower=false;fittedBack=false;view.camera.fov=36;view.camera.updateProjectionMatrix();view.reset(name==='solver'?'front':name==='back'?'rear':'side');
-   if(name==='solver'){if(heroModeNow){view.camera.position.set(.132,.56,.335);view.controls.target.set(0,.346,0);}else{view.camera.position.set(.145,.605,.36);view.controls.target.set(0,.355,0);}view.controls.update();}
+   if(name==='solver'){if(heroModeNow){view.camera.position.set(.09,.65,.50);view.controls.target.set(0,.35,0);}else{view.camera.position.set(.145,.605,.36);view.controls.target.set(0,.355,0);}view.controls.update();}
    if(name==='back'){view.camera.position.set(.16,.49,-.34);view.controls.target.set(0,.355,0);view.controls.update();}
    if(name==='back'&&selected.steps.some(s=>s.move.kind==='slice'||s.move.face==='D')){view.camera.position.set(.16,.22,-.32);view.controls.target.set(0,.33,0);view.controls.update();}
    if(name==='back'&&program?.steps.some(s=>s.move.kind==='slice'&&s.move.notation==='M')){fittedMiddleWhole=true;view.camera.position.set(.10,.24,-.34);view.controls.target.set(0,.33,0);view.controls.update();}

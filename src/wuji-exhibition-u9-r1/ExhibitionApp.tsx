@@ -440,7 +440,11 @@ export default function ExhibitionApp() {
   }, [drawer, compact]);
 
   useEffect(()=>{stage.current?.pause();setLoopGroup(null);setLoopMode("off");setUndoHint("");setDrawer(null);if(!personal)flow.closeCapture();document.title=personal?'还原我的魔方 · AXIS':document.title;},[personal,flow]);
-  const modeTo=(own:boolean)=>{stage.current?.pause();setHeroOpen(false);navigate(own?'/solve':formulaHref(formula.case.id,formula.variant));};
+  const modeTo=(own:boolean)=>{
+    stage.current?.pause();
+    closeHero();
+    navigate(own?'/solve':formulaHref(formula.case.id,formula.variant));
+  };
   const stepBackward = useCallback(() => {
     const prevIdx = Math.max(0, status.completed - 1);
     const undoneStep = source?.steps[prevIdx];
@@ -527,11 +531,6 @@ export default function ExhibitionApp() {
       setHeroFlash(false);
       return;
     }
-    try {
-      window.sessionStorage.setItem("axis.hero.seen.v12", "1");
-    } catch {
-      // ignore storage errors
-    }
     const pinned = new URLSearchParams(window.location.search).get("heroCut");
     if (
       heroSeqRun === 0 &&
@@ -547,6 +546,11 @@ export default function ExhibitionApp() {
     if (prefersReducedMotion) {
       setHeroCutPhase("solve");
       setHeroFlash(false);
+      try {
+        window.sessionStorage.setItem("axis.hero.seen.v12", "1");
+      } catch {
+        // ignore storage errors
+      }
       return;
     }
     setHeroCutPhase("black");
@@ -579,6 +583,11 @@ export default function ExhibitionApp() {
       window.setTimeout(() => {
         setHeroFlash(false);
         setHeroCutPhase("solve");
+        try {
+          window.sessionStorage.setItem("axis.hero.seen.v12", "1");
+        } catch {
+          // ignore storage errors
+        }
         stage.current?.seek(0);
         stage.current?.play();
       }, 2750),
@@ -1105,7 +1114,7 @@ export default function ExhibitionApp() {
                           ● 竞速 · {(status.duration ?? 0).toFixed(2)}s
                         </span>
                         <span className="cd-hero-pill">CAD X-RAY 透视切镜</span>
-                        <span className="cd-hero-pill">11+ TPS 职业节拍</span>
+                        <span className="cd-hero-pill">物理限速连贯动作</span>
                         <span className="cd-hero-pill">三点真实承托 · 零穿模</span>
                       </div>
                       <h2>YOU CAN SEE EVERY TURN // 极速复原，拆解每一记指尖拨层</h2>

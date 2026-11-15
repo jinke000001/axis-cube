@@ -28,9 +28,13 @@ export function describeStepMove(move: Move, hint?: FingerHint): string {
   const isWide = move.kind === "wide";
   const isRotation = move.kind === "rotation";
   const isSlice = move.kind === "slice";
+  const head = move.notation[0] ?? move.face;
 
-  const baseFace = FACE_CN[move.face] ?? `${move.face} 层`;
-  const layerLabel = isWide ? `${baseFace}双层` : baseFace;
+  const baseFace =
+    isSlice || isRotation
+      ? FACE_CN[head] ?? FACE_CN[move.face] ?? `${head} 层`
+      : FACE_CN[move.face] ?? `${move.face} 层`;
+  const layerLabel = isWide ? `${baseFace}双层` : isSlice ? `${baseFace} ` : baseFace;
 
   const dirLabel =
     move.turns === 2

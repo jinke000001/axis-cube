@@ -179,15 +179,16 @@ export class WujiSampleView {
   }
   setOrthoCut(cut:'off'|'front'|'top'|'side') {
     if(cut==='off')return;
-    this.camera.fov=14;
+    const aspectScale=this.camera.aspect<1?Math.min(1.65,1/Math.max(.55,this.camera.aspect)):1;
+    this.camera.fov=15;
     if(cut==='front'){
-      this.camera.position.set(0,.355,1.28);
+      this.camera.position.set(0,.355,1.56*aspectScale);
       this.controls.target.set(0,.355,0);
     }else if(cut==='top'){
-      this.camera.position.set(0,1.52,.04);
+      this.camera.position.set(0,.34+1.38*aspectScale,.04);
       this.controls.target.set(0,.34,0);
     }else if(cut==='side'){
-      this.camera.position.set(1.26,.36,.02);
+      this.camera.position.set(1.56*aspectScale,.36,.02);
       this.controls.target.set(0,.35,0);
     }
     this.camera.updateProjectionMatrix();
