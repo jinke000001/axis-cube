@@ -1,8 +1,15 @@
 import{build}from'vite';import{cpSync,readFileSync,writeFileSync,mkdirSync,readdirSync,statSync,existsSync,rmSync}from'node:fs';import{resolve,dirname,relative}from'node:path';import{createHash}from'node:crypto';import{execFileSync}from'node:child_process';
+import { frozenReleaseRank, productionFloorRank } from './publish-guard.mjs';
 const argv = process.argv.slice(2);
 const arg = (name, fallback) => argv.includes(name) ? argv[argv.indexOf(name) + 1] : fallback;
 const version = arg('--version', 'axis-u8-r1');
 if (!['axis-u8-r1', 'axis-u9-r1', 'axis-u10-r1'].includes(version)) throw Error('Unknown frozen release: ' + version);
+if (process.env.NETLIFY === 'true' && process.env.CONTEXT === 'production') {
+  const rank = frozenReleaseRank(version);
+  if (rank < productionFloorRank()) {
+    throw Error('Refusing to publish older release ' + version + ' (rank ' + rank + ') over production rank ' + productionFloorRank() + '. See release/axis-production-identity.json. Rollback permalinks stay available; this command must not replace the competitive debut.');
+  }
+}
 const u8 = version === 'axis-u8-r1';
 const u10 = version === 'axis-u10-r1';
 const updateLock = argv.includes('--update-lock');

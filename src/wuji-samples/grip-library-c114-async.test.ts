@@ -11,6 +11,8 @@ const SAMPLE_IDS = [
   "gan-oll-18",
   "gan-oll-47",
   "gan-oll-57",
+  "gan-pll-01",
+  "gan-pll-02",
   "gan-pll-08",
   "gan-pll-10",
   "gan-pll-19",

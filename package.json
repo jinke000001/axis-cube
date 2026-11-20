@@ -9,6 +9,8 @@
     "preview": "vite preview --host 0.0.0.0 --port 3421 --strictPort",
     "start": "npm run build && npm run preview",
     "test": "vitest run",
+    "test:guard": "node --test scripts/wuji-release/publish-guard.test.mjs",
+    "guard:publish": "node scripts/wuji-release/refuse-older-publish.mjs --site dist --production",
     "check:motion": "tsx scripts/inspect-motion.ts",
     "check:arms": "tsx scripts/inspect-arm-clearance.ts",
     "fixtures": "tsx scripts/make-fixtures.ts",

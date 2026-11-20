@@ -36,10 +36,13 @@ export function applyContextHandoffC109(
   variant: C109Variant = "all3",
 ): FingerProgram {
   const canonical = (s: FingerSegment, which: 4 | 9) => {
-    const ref = getReference();
+    const basis = getReference()[which];
+    // M-slice handoffs ask for the F2L 40 reference even when that list was not
+    // loaded. A missing pose is "not this grip", not a reason to drop the demo.
+    if (!basis?.sample || !s.sample) return false;
     return (
-      sameHand(s.sample(0).right, ref[which].sample(0).right) &&
-      sameHand(s.sample(1).right, ref[which].sample(1).right)
+      sameHand(s.sample(0).right, basis.sample(0).right) &&
+      sameHand(s.sample(1).right, basis.sample(1).right)
     );
   };
   const option = C109_OPTIONS[variant];

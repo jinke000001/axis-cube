@@ -90,14 +90,22 @@ async function compileDoubleStrokeAsync(
   u4Export: string,
 ): Promise<FingerProgram> {
   const u4 = await compileU4PhraseAsync(u4Export, id);
-  const mayNeedRef = u4.segments.some(
-    (s) =>
-      s.stage === "TRANSFER" &&
-      s.active === "right" &&
-      s.phase.startsWith("指尖离面 · 沿方边连续换握") &&
-      s.phase.endsWith("左手接稳 · 右手接回右层"),
-  );
-  const refSegments = mayNeedRef ? await loadContinuousReferenceSegments() : [];
+  // Handoff matching reads F2L 40 segments 4 and 9. M-slice PLL phrases reach
+  // that check after their own transfer is relabeled, so the reference has to
+  // be present even when this phrase has no continuous return. Other formulas
+  // keep the previous skip so they do not download the F2L 40 phrase.
+  const touchesCanonicalReference =
+    id.includes("pll") ||
+    id === "gan-oll-12" ||
+    id === "gan-oll-47" ||
+    id === "gan-f2l-33" ||
+    u4.segments.some(
+      (s) =>
+        s.stage === "TRANSFER" &&
+        s.active === "right" &&
+        s.phase.startsWith("指尖离面 · 沿方边连续换握"),
+    );
+  const refSegments = touchesCanonicalReference ? await loadContinuousReferenceSegments() : [];
   let old = applyContextHandoffC109(u4, id, () => refSegments, "all3");
   if (id === "gan-oll-18") {
     const { applyRetainedWidePairC112 } = await import("./retained-wide-pair-c112-core");

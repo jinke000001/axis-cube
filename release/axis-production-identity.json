@@ -1,0 +1,41 @@
+{
+  "observedAt": "2026-11-20T01:15:00Z",
+  "origin": "https://axis-cube-jinke.netlify.app/",
+  "generation": "axis-u13-r1",
+  "rank": 13,
+  "heroMarker": "axis.hero.seen.v12",
+  "experience": "Competitive debut homepage. 开始探索 enters the two-column teaching stage. White Wuji teaching hand.",
+  "sourceCommit": "65d9c4aa135ad14b9a2b66b428a51a43f0563dc4",
+  "sourceBranch": "feat/axis-u13-load-speed",
+  "sourceSubject": "style(hero): redesign copy block with live timer and Nothing hierarchy",
+  "mainCommit": "a03d44c96e3f3569ecebb05a17158bc16559f00b",
+  "mainNote": "main is still the 2026-11-11 U9 checkpoint. Publishing main would build axis-u9-r1 and replace this debut.",
+  "deployId": "6af95a8f24692ada5d5b6ad6",
+  "deployPermalink": "https://6af95a8f24692ada5d5b6ad6--axis-cube-jinke.netlify.app/",
+  "build": "npm run build (tsc -b && vite build). Not scripts/wuji-release/build.mjs --version axis-u9-r1.",
+  "verifiedBy": "Local npm run build of sourceCommit on Node 22.23.4 matched the live shell, hero, teaching stage, library chunks, CSS, mark, and white-hand GLB byte for byte. index.html matched the build (sha256 below). An earlier response of the same URL and the deploy permalink also matched each other, including the Netlify hosting comment, etag 5d611ddd2a91c0edd7250045c3b9ea55-ssl.",
+  "normalizedIndexSha256": "164bc109571aab690dc035a2aec3b45d824dc8958154c4c1ab9e3ae3eefaa5f3",
+  "files": {
+    "index.html": "164bc109571aab690dc035a2aec3b45d824dc8958154c4c1ab9e3ae3eefaa5f3",
+    "assets/index-HI-nbhw1.js": "62e6df3f2e45df337264a6549f7d609f19f890d51b5d851f0ffa1ca8f9b3602a",
+    "assets/index-l1DzO3WQ.css": "801df01d9f5ba4eaee76fb3e504b70faf2da0e0e5b04d62aeb2dce9dd49aa656",
+    "assets/ShowcaseHeroApp-y360ygHj.js": "49a88a2c57de03b5e73b15ef8a74fbf5cb05342a1219f1a7b1b8dc2e1dfbd4a1",
+    "models/wuji-teaching/wuji-teaching-hands.glb": "b43bec42dddac4395f4473f444aa1a9aa60c0a88f1ffa8225ec452aa7f3f12e9"
+  },
+  "rollback": [
+    {
+      "version": "axis-u9-r1",
+      "rank": 9,
+      "deployId": "6af3ed7a8b9473f03eb957d0",
+      "permalink": "https://6af3ed7a8b9473f03eb957d0--axis-cube-jinke.netlify.app/",
+      "git": "a03d44c96e3f3569ecebb05a17158bc16559f00b",
+      "note": "Still served on its permalink. Do not publish it over the apex domain."
+    },
+    {
+      "version": "axis-u8-r1",
+      "rank": 8,
+      "deployId": "6af3c7841b3aa36b2577957c",
+      "permalink": "https://6af3c7841b3aa36b2577957c--axis-cube-jinke.netlify.app/"
+    }
+  ]
+}

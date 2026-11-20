@@ -1,5 +1,28 @@
 # AXIS release checkpoints
 
+## 2026-11-20 · AXIS U13 r1 production identity
+
+The live site is the competitive debut, not U9. Homepage copy is the full-screen solve showcase. 「开始探索」 enters the two-column teaching stage. The white Wuji hand and the library counts (119 cases, 121 demonstrations) are unchanged. PLL 01 and PLL 02 previously failed to load in the async player: an M-slice handoff read F2L 40 reference segments 4 and 9 when that list had not been loaded. A missing pose now means "not this grip" instead of throwing, and those two demonstrations load the reference they need.
+
+| Release record | Value |
+| --- | --- |
+| Generation | `axis-u13-r1` (rank 13) |
+| Source commit | `65d9c4aa135ad14b9a2b66b428a51a43f0563dc4` on `feat/axis-u13-load-speed` |
+| Production deploy | `6af95a8f24692ada5d5b6ad6` |
+| Build that matches production | `npm run build` from that commit |
+| What does not match | `node scripts/wuji-release/build.mjs --version axis-u9-r1` |
+| `main` at the time of this note | `a03d44c96e3f3569ecebb05a17158bc16559f00b` (U9) |
+| Normalized index SHA-256 | `164bc109571aab690dc035a2aec3b45d824dc8958154c4c1ab9e3ae3eefaa5f3` |
+
+[Production](https://axis-cube-jinke.netlify.app/) · [Identity pin](release/axis-production-identity.json) · [U9 rollback permalink](https://6af3ed7a8b9473f03eb957d0--axis-cube-jinke.netlify.app/)
+
+On 2026-11-20 the production homepage and deploy permalink `6af95a8f24692ada5d5b6ad6` served the same index. A clean `npm run build` of `65d9c4a` reproduced the shell, hero, teaching stage, library chunks, CSS, icon, and `wuji-teaching-hands.glb` byte for byte. `/release.json` is not part of this deploy (HTTP 404). The U13 branch's previous README, RELEASES, and `netlify.toml` still named `axis-u9-r1`; that label was stale. `main` can still build the frozen U9 artifact, and publishing it to the apex domain would replace the debut.
+
+The publish guard refuses that rollback. `netlify.toml` builds `dist` and runs `scripts/wuji-release/refuse-older-publish.mjs --production`. A frozen U8, U9, or U10 package, or any site without the `axis.hero.seen.v12` debut marker, fails the check. `build.mjs` also throws immediately when Netlify's production context asks for those older versions. Historical deploys stay on their permalinks. This note does not deploy or merge to `main`.
+
+Same-session return to F2L 01 after the debut is the existing session flag `axis.hero.seen.v12`: `/` then opens the teaching stage on the first formula. 「竞速首秀」 plays the homepage again.
+
+
 ## 2026-11-11 · AXIS U9 r1
 
 Mobile capture keeps the camera, shutter, and photo import controls within reach in portrait and landscape. Longer messages can scroll while the controls stay in place. A valid cube state, palette, and solution can be downloaded if motion preparation fails. Retrying uses the retained solution. A newly entered session follows the usual save flow once its motion is ready.

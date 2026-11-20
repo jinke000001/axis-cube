@@ -1,9 +1,20 @@
+# Publish the competitive debut (axis-u13-r1), not the frozen U9 site.
+# Production context also refuses an older frozen release if this command is reverted.
 [build]
-  command = "node scripts/wuji-release/build.mjs --version axis-u9-r1"
-  publish = "output/axis-netlify-u9-release-r1/site"
+  command = "npm run build && node scripts/wuji-release/refuse-older-publish.mjs --site dist --production"
+  publish = "dist"
 
 [build.environment]
   NODE_VERSION = "24"
+
+[context.production]
+  command = "npm run build && node scripts/wuji-release/refuse-older-publish.mjs --site dist --production"
+
+[context.deploy-preview]
+  command = "npm run build && node scripts/wuji-release/refuse-older-publish.mjs --site dist --production"
+
+[context.branch-deploy]
+  command = "npm run build && node scripts/wuji-release/refuse-older-publish.mjs --site dist --production"
 
 [[headers]]
   for = "/assets/*"
