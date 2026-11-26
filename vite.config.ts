@@ -1,8 +1,25 @@
+import { rmSync } from "node:fs";
+import { resolve } from "node:path";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { vendorChunkOutput } from "./vite.chunking.ts";
+
+// The debut page never fetches the old studio URDF, museum gallery, or the
+// retired teaching-hand GLB. They stay in the repo for probes and tests.
+function omitUnreferencedPublicModels() {
+  return {
+    name: "omit-unreferenced-public-models",
+    apply: "build" as const,
+    closeBundle() {
+      for (const dir of ["models/wuji", "models/museum", "models/teaching-hand"]) {
+        rmSync(resolve("dist", dir), { recursive: true, force: true });
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), omitUnreferencedPublicModels()],
   test: {
     include: ["src/**/*.test.ts"],
     exclude: ["**/node_modules/**", "**/._*"],

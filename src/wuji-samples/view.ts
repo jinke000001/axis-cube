@@ -1,4 +1,5 @@
-import { AmbientLight, ACESFilmicToneMapping, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, EdgesGeometry, GridHelper, Group, HemisphereLight, LineBasicMaterial, LineSegments, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, Quaternion, RingGeometry, Scene, Vector3, WebGLRenderer } from 'three';
+import { AmbientLight, ACESFilmicToneMapping, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, GridHelper, Group, HemisphereLight, LineBasicMaterial, LineSegments, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, Quaternion, RingGeometry, Scene, Vector3, WebGLRenderer } from 'three';
+import { createEdgesGeometry } from './xray-edges';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -50,7 +51,7 @@ export class WujiSampleView {
   private ghostEnabled=false;
   private xrayEnabled=false;
   private xrayLines:LineSegments[]=[];
-  private xrayEdgeCache=new WeakMap<BufferGeometry,EdgesGeometry>();
+  private xrayEdgeCache=new WeakMap<BufferGeometry,BufferGeometry>();
   private xrayPrimaryLineMat=new LineBasicMaterial({color:'#f2f7ff',transparent:true,opacity:.86,depthTest:true,depthWrite:false});
   private xrayFringeLineMat=new LineBasicMaterial({color:'#38e8ff',transparent:true,opacity:.28,depthTest:true,depthWrite:false});
   private xrayShellMat=new MeshBasicMaterial({color:'#05080d',transparent:true,opacity:.14,depthTest:true,depthWrite:false});
@@ -140,7 +141,7 @@ export class WujiSampleView {
         node.userData.__xrayBuilt=true;
         let edgesGeo=this.xrayEdgeCache.get(node.geometry);
         if(!edgesGeo){
-          edgesGeo=new EdgesGeometry(node.geometry,24);
+          edgesGeo=createEdgesGeometry(node.geometry,24);
           this.xrayEdgeCache.set(node.geometry,edgesGeo);
         }
         const primary=new LineSegments(edgesGeo,this.xrayPrimaryLineMat);
