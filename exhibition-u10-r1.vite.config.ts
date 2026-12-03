@@ -8,7 +8,6 @@ const exhibitionRoutes: Plugin = {
     server.middlewares.use((req, _res, next) => {
       const path = req.url?.split("?")[0] ?? "";
       const page = path === "/" || path === "/index.html"
-        || path === "/drill" || path.startsWith("/drill/")
         || path === "/library" || path.startsWith("/library/")
         || path === "/solve" || path.startsWith("/solve/")
         || path === "/learn" || path.startsWith("/learn/")

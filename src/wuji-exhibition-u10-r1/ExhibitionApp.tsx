@@ -1,5 +1,5 @@
 import{openingView}from'../wuji-exhibition-u8-r1/opening-view';
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ChevronDown,
@@ -17,7 +17,6 @@ import {
 } from "lucide-react";
 import {
   CFOP_CASES,
-  getCFOPCase,
   type CFOPCase,
   type CFOPStage,
 } from "../learning/cfop-library";
@@ -30,7 +29,7 @@ import {
 } from "../platform/lifecycle";
 import { getCaseFormulas } from "../demonstrator/catalog";
 import { isDemonstrationAvailable } from "../wuji-exhibition-u8-r1/availability";
-import { formulaHref } from "../wuji-exhibition-u8-r1/routes";
+import { formulaHref, useFormulaRoute } from "../wuji-exhibition-u8-r1/routes";
 import {
   DEFAULT_PREFERENCES,
   readDemoPreferences,
@@ -47,23 +46,8 @@ import "../style.css";
 import "../demonstrator/demonstrator.css";
 import '../wuji-exhibition-u8-r1/solve.css';
 import '../wuji-exhibition-u9-r1/mobile-capture.css';
-import './drill.css';
+import './stage.css';
 import { FormulaCatalogue } from './Catalogue';
-import { DrillPanel } from './DrillPanel';
-import { useStudioRoute } from './routes';
-import {
-  DRILL_STORAGE_KEY,
-  decodeDrillMemory,
-  emptyDrillMemory,
-  gradeDrill,
-  isWeak,
-  makeDrillCard,
-  readDrillMemory,
-  weakCount,
-  withDrillStage,
-  type DrillCard,
-  type DrillMemory,
-} from '../wuji-drill/session';
 import { useRestore } from '../wuji-solve-u9-r1/use-restore';
 import{SolveCapture}from'../wuji-solve-v1/Capture';
 import{exportSession}from'../core/session';
@@ -140,7 +124,7 @@ function Details({ formula }: { formula: FormulaRecord }) {
 }
 
 export default function ExhibitionApp() {
-  const { formula, retired, missing, personal, drill } = useStudioRoute();
+  const { formula, retired, missing, personal } = useFormulaRoute();
   const { flow, state: restore } = useRestore();
   const importFile = useRef<HTMLInputElement>(null);
   const recovery = restore.recovery;
@@ -156,23 +140,7 @@ export default function ExhibitionApp() {
   const [preferenceWritable, setPreferenceWritable] = useState(false);
   const [preferenceNote, setPreferenceNote] = useState("");
   const [loopGroup, setLoopGroup] = useState<number | null>(null);
-  const [follow, setFollow] = useState(false);
-  const [memory, setMemory] = useState<DrillMemory>(emptyDrillMemory);
-  const [memoryWritable, setMemoryWritable] = useState(true);
-  const [memoryReady, setMemoryReady] = useState(false);
-  const [drillStage, setDrillStage] = useState<CFOPStage>("OLL");
-  const [onlyWeak, setOnlyWeak] = useState(false);
-  const [card, setCard] = useState<DrillCard | null>(null);
-  const [picked, setPicked] = useState<string | null>(null);
-  const [watching, setWatching] = useState(false);
-  const [drillFormulaId, setDrillFormulaId] = useState<string | null>(null);
-  const [sessionScore, setSessionScore] = useState({ seen: 0, correct: 0 });
-  const memoryRef = useRef(memory);
-  memoryRef.current = memory;
-  const drillOptions = drill && card ? getCaseFormulas(card.caseId) : [];
-  const drillRecord = drillOptions.find((record) => record.id === drillFormulaId) ?? drillOptions.find((record) => isDemonstrationAvailable(record.id)) ?? drillOptions[0];
-  const activeFormula = drill && watching && drillRecord ? drillRecord : formula;
-  const source = personal ? restore.source : activeFormula;
+  const source = personal ? restore.source : formula;
   const [view, setView] = useState<"solver" | "side" | "back">(()=>openingView(formula));
   const [routeNotice, setRouteNotice] = useState(
     retired
@@ -188,8 +156,8 @@ export default function ExhibitionApp() {
   const queryRef = useRef(query);
   queryRef.current = query;
   const total = source?.steps.length??0;
-  const demonstrationAvailable = personal ? !!restore.source : isDemonstrationAvailable(activeFormula.id);
-  const canOperate = demonstrationAvailable && status.ready && !(drill && !watching);
+  const demonstrationAvailable = personal ? !!restore.source : isDemonstrationAvailable(formula.id);
+  const canOperate = demonstrationAvailable && status.ready;
   const currentGroup =
     source?.steps[Math.min(status.active, total - 1)]?.group ?? 0;
   const updateStatus = useCallback((value: DemonstratorStatus) => {
@@ -207,59 +175,11 @@ export default function ExhibitionApp() {
     const selectedVariant = variant ?? getCaseFormulas(item.id).find(record => isDemonstrationAvailable(record.id))?.variant ?? 0;
     stage.current?.pause();
     setLoopGroup(null);
-    setFollow(false);
     setDrawer(null);
     setRouteNotice("");
     if (formula.case.id !== item.id || formula.variant !== selectedVariant)
       navigate(formulaHref(item.id, selectedVariant));
   }, [formula]);
-  const stagePool = useMemo(() => CFOP_CASES.filter((item) => item.stage === drillStage), [drillStage]);
-  const rememberDrill = useCallback((next: DrillMemory) => {
-    memoryRef.current = next;
-    setMemory(next);
-    if (!memoryWritable) return;
-    try {
-      const current = localStorage.getItem(DRILL_STORAGE_KEY);
-      if (current !== null && !decodeDrillMemory(current)) return;
-      localStorage.setItem(DRILL_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      setMemoryWritable(false);
-    }
-  }, [memoryWritable]);
-  const deal = useCallback((avoidId: string | null) => {
-    const base = memoryRef.current;
-    const now = Date.now();
-    const answers = onlyWeak ? stagePool.filter((item) => isWeak(base, item.id, now)) : stagePool;
-    setPicked(null);
-    setWatching(false);
-    setDrillFormulaId(null);
-    setCard(answers.length ? makeDrillCard(stagePool, answers, base, now, avoidId, Math.random) : null);
-  }, [onlyWeak, stagePool]);
-  const answerDrill = useCallback((id: string) => {
-    if (!card || picked) return;
-    const next = gradeDrill(memoryRef.current, card.caseId, id === card.caseId, Date.now());
-    setPicked(id);
-    setSessionScore((score) => ({ seen: score.seen + 1, correct: score.correct + (id === card.caseId ? 1 : 0) }));
-    rememberDrill(next);
-  }, [card, picked, rememberDrill]);
-  const nextDrill = useCallback(() => {
-    stage.current?.pause();
-    setLoopGroup(null);
-    deal(card?.caseId ?? null);
-  }, [card, deal]);
-  const watchDrill = useCallback(() => {
-    if (!card) return;
-    const options = getCaseFormulas(card.caseId);
-    const preferred = options.find((record) => isDemonstrationAvailable(record.id)) ?? options[0];
-    setDrillFormulaId(preferred?.id ?? null);
-    stage.current?.pause();
-    setLoopGroup(null);
-    setWatching(true);
-  }, [card]);
-  const chooseDrillStage = useCallback((stage: CFOPStage) => {
-    setDrillStage(stage);
-    rememberDrill(withDrillStage(memoryRef.current, stage));
-  }, [rememberDrill]);
   const onFilter = useCallback((item: CFOPStage) => {
     setFilter(item);
     setQuery("");
@@ -309,8 +229,8 @@ export default function ExhibitionApp() {
     const selected = formula.case;
     const search = queryRef.current.trim().toLowerCase();
     if (search && !`${selected.stage} ${String(selected.sourceNumber).padStart(2, "0")} ${selected.sourceNumber} ${selected.name} ${selected.category} ${selected.algorithm} ${selected.recognition}`.toLowerCase().includes(search)) setQuery("");
-    if (!personal && !drill) document.title = `${formula.case.stage} ${String(formula.case.sourceNumber).padStart(2, "0")} · CFOP 指法演示 · AXIS`;
-  }, [formula, personal, drill]);
+    if (!personal) document.title = `${formula.case.stage} ${String(formula.case.sourceNumber).padStart(2, "0")} · CFOP 指法演示 · AXIS`;
+  }, [formula, personal]);
   useEffect(() => {
     if (retired || missing) navigate("/library", true);
   }, [retired, missing]);
@@ -367,48 +287,8 @@ export default function ExhibitionApp() {
     };
   }, [drawer, compact]);
 
-  useEffect(() => {
-    try {
-      const loaded = readDrillMemory(localStorage.getItem(DRILL_STORAGE_KEY));
-      memoryRef.current = loaded.memory;
-      setMemory(loaded.memory);
-      setDrillStage(loaded.memory.stage);
-      setMemoryWritable(loaded.writable);
-    } catch {
-      setMemoryWritable(false);
-    }
-    setMemoryReady(true);
-  }, []);
-  useEffect(() => {
-    if (!drill || !memoryReady) return;
-    deal(null);
-  }, [drill, drillStage, onlyWeak, memoryReady, deal]);
-  useEffect(() => {
-    if (!drill) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey || drawer) return;
-      const target = event.target as HTMLElement | null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "SELECT" || target.tagName === "TEXTAREA")) return;
-      if (!watching && card && !picked && /^[1-4]$/.test(event.key)) {
-        const id = card.choiceIds[Number(event.key) - 1];
-        if (!id) return;
-        event.preventDefault();
-        answerDrill(id);
-      } else if (picked && event.key === "Enter") {
-        event.preventDefault();
-        nextDrill();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [drill, watching, card, picked, drawer, answerDrill, nextDrill]);
-  useEffect(() => {
-    if (!drill || !watching) return;
-    stage.current?.pause();
-    stage.current?.seek(0);
-  }, [drill, watching, activeFormula.id]);
-  useEffect(()=>{stage.current?.pause();setLoopGroup(null);setDrawer(null);if(!personal)flow.closeCapture();document.title=drill?'认图跟练 · AXIS':personal?'还原我的魔方 · AXIS':document.title;},[personal,drill,flow]);
-  const modeTo=(mode:'library'|'drill'|'solve')=>{stage.current?.pause();const shown=drill&&watching&&drillRecord?drillRecord:formula;navigate(mode==='solve'?'/solve':mode==='drill'?'/drill':formulaHref(shown.case.id,shown.variant));};
+  useEffect(()=>{stage.current?.pause();setLoopGroup(null);setDrawer(null);if(!personal)flow.closeCapture();document.title=personal?'还原我的魔方 · AXIS':document.title;},[personal,flow]);
+  const modeTo=(own:boolean)=>{stage.current?.pause();navigate(own?'/solve':formulaHref(formula.case.id,formula.variant));};
   const catalogue = (
     <FormulaCatalogue
       compact={compact}
@@ -423,7 +303,7 @@ export default function ExhibitionApp() {
   );
 
   return (
-    <div className={`cd-app solve-app ${personal ? "is-personal" : ""} ${drill ? "is-drill" : ""} ${drill && !watching ? "is-question" : ""}`}>
+    <div className={`cd-app solve-app ${personal ? "is-personal" : ""}`}>
       <header className="cd-header">
         <a
           href="/"
@@ -438,10 +318,10 @@ export default function ExhibitionApp() {
           <strong>AXIS</strong>
           <span>机械指法展台</span>
         </a>
-        <nav className="solve-modes" aria-label="展台模式"><button aria-pressed={!personal && !drill} onClick={() => modeTo("library")}>CFOP公式</button><button aria-pressed={drill} onClick={() => modeTo("drill")}>认图跟练</button><button aria-pressed={personal} onClick={() => modeTo("solve")}>还原我的魔方</button></nav>
+        <nav className="solve-modes" aria-label="展台模式"><button aria-pressed={!personal} onClick={() => modeTo(false)}>CFOP公式</button><button aria-pressed={personal} onClick={() => modeTo(true)}>还原我的魔方</button></nav>
         <div className="cd-header-right">
           <span className="cd-desktop-label">看清接触。跟上每一步。</span>
-          <button hidden={personal || (drill && !watching)}
+          <button hidden={personal}
             className="cd-icon"
             aria-label="查看当前情形与拿法"
             onClick={() => openDrawer("details")}
@@ -451,20 +331,13 @@ export default function ExhibitionApp() {
         </div>
       </header>
       <div className="cd-workspace">
-        {!compact && !personal && !drill && (
+        {!compact && !personal && (
           <aside className="cd-sidebar" aria-label="公式目录">
             {catalogue}
           </aside>
         )}
         <main className="cd-main" aria-label="机械指法展台">
-          {personal?<div className="cd-stage-top solve-heading"><div><span className="cd-kicker">YOUR CUBE / 本机处理</span><h1>还原我的魔方</h1></div><button className="cd-select-button" onClick={()=>{stage.current?.pause();flow.openCapture();}}>{recovery?'重新录入':'拍摄 / 导入六面'}</button><button className="cd-tool" onClick={()=>importFile.current?.click()}>导入局面</button><input ref={importFile} hidden type="file" accept=".json,application/json" aria-label="导入局面文件" onChange={e=>{const file=e.target.files?.[0];if(file){stage.current?.pause();void flow.importSession(file);}e.target.value='';}}/></div>:drill?(
-          <div className="cd-stage-top">
-            <div>
-              <span className="cd-kicker">DRILL / 认图跟练</span>
-              <h1>{watching && card ? getCFOPCase(card.caseId)?.name ?? "看机械指法" : "认出这个情形"}</h1>
-            </div>
-          </div>
-          ):(
+          {personal?<div className="cd-stage-top solve-heading"><div><span className="cd-kicker">YOUR CUBE / 本机处理</span><h1>还原我的魔方</h1></div><button className="cd-select-button" onClick={()=>{stage.current?.pause();flow.openCapture();}}>{recovery?'重新录入':'拍摄 / 导入六面'}</button><button className="cd-tool" onClick={()=>importFile.current?.click()}>导入局面</button><input ref={importFile} hidden type="file" accept=".json,application/json" aria-label="导入局面文件" onChange={e=>{const file=e.target.files?.[0];if(file){stage.current?.pause();void flow.importSession(file);}e.target.value='';}}/></div>:(
           <div className="cd-stage-top">
             <div>
               <span className="cd-kicker">
@@ -496,17 +369,16 @@ export default function ExhibitionApp() {
           <div className="cd-viewport">
             <TeachingStage
               ref={stage}
-              formula={activeFormula}
+              formula={formula}
               personal={personal}
               restore={restore.source}
               onView={setView}
               speed={preferences.speed}
               ghostHands={preferences.ghostHands}
               loopGroup={loopGroup}
-              stepwise={follow}
               onStatus={updateStatus}
             />
-            <div className="cd-view-tools" hidden={drill && !watching}>
+            <div className="cd-view-tools">
               <button
                 className="cd-tool"
                 aria-label="切换观察视角"
@@ -599,72 +471,46 @@ export default function ExhibitionApp() {
                 ? "MECHANICAL DEMONSTRATION"
                 : "拖动观察 · 双指缩放"}
             </span>
-            {drill && (
-              <DrillPanel
-                stage={drillStage}
-                onlyWeak={onlyWeak}
-                card={card}
-                picked={picked}
-                watching={watching}
-                sessionSeen={sessionScore.seen}
-                sessionCorrect={sessionScore.correct}
-                dueWeak={weakCount(memory, stagePool, Date.now())}
-                note={memoryWritable ? "" : "本轮结果只留在当前页面"}
-                onStage={chooseDrillStage}
-                onOnlyWeak={setOnlyWeak}
-                onPick={answerDrill}
-                onNext={nextDrill}
-                onWatch={watchDrill}
-              />
-            )}
           </div>
           <section className="cd-player" aria-label="公式与播放控制">
             <div className="cd-player-heading">
-              <span className="cd-kicker">{personal ? "复原步骤" : drill && !watching ? "认图" : "原表公式"}</span>
+              <span className="cd-kicker">{personal ? "复原步骤" : "原表公式"}</span>
               <div className="cd-variants">
-                {!personal && (!drill || watching) && getCaseFormulas(activeFormula.case.id).length > 1 &&
-                  getCaseFormulas(activeFormula.case.id).map((record) => (
+                {!personal && getCaseFormulas(formula.case.id).length > 1 &&
+                  getCaseFormulas(formula.case.id).map((record) => (
                     <button
                       key={record.id}
-                      aria-pressed={activeFormula.id === record.id}
+                      aria-pressed={formula.id === record.id}
                       aria-label={`${record.label}，${isDemonstrationAvailable(record.id) ? "可播放" : "演示校准中"}`}
-                      onClick={() => {
-                        if (drill) {
-                          setDrillFormulaId(record.id);
-                          setLoopGroup(null);
-                          stage.current?.pause();
-                          return;
-                        }
-                        choose(record.case, record.variant);
-                      }}
+                      onClick={() => choose(record.case, record.variant)}
                     >
                       {record.variant === 0 ? "主公式" : `替代式 ${record.variant}`} · {isDemonstrationAvailable(record.id) ? "可播放" : "校准中"}
                     </button>
                   ))}
               </div>
               <span className="cd-counter">
-                {(drill && !watching ? 0 : demonstrationAvailable ? status.completed : 0).toString().padStart(2, "0")}{" "}
-                <i>/ {(drill && !watching ? 0 : total).toString().padStart(2, "0")}</i>
+                {(demonstrationAvailable ? status.completed : 0).toString().padStart(2, "0")}{" "}
+                <i>/ {total.toString().padStart(2, "0")}</i>
               </span>
             </div>
-            {personal?<div className="solve-sequence">{restore.source?<><div className="solve-phases">{restore.source.groups.filter(g=>g.end>g.start).map(g=><button key={g.index} disabled={!canOperate || (personal&&total===0)} aria-pressed={currentGroup===g.index} onClick={()=>{setLoopGroup(null);stage.current?.seek(g.start);}}>{restorePhaseNames[g.text]??g.text}</button>)}<button onClick={()=>exportSession(restore.source!.session)}>下载局面</button></div><div className="solve-tokens" aria-label="真实解序">{restore.source.steps.map((s,i)=><button key={i} disabled={!canOperate || (personal&&total===0)} aria-label={`定位到复原第 ${i+1} 个动作 ${showNotation(s.move.notation)} 前`} aria-current={status.active===i?'step':undefined} className={i<status.completed?'is-done':''} onClick={()=>{setLoopGroup(null);stage.current?.seek(i);}}>{showNotation(s.move.notation)}</button>)}</div>{total===0&&<p>输入局面已经还原，无需转层。</p>}</>:!motionFailed&&<p>录入 → 校正 → 核对 → 生成复原演示</p>}{restore.notice&&<p className="solve-record-note" role="status">{restore.notice}</p>}{restore.error&&!restore.capturing&&<p role="alert">{restore.error}</p>}</div>:drill && !watching ? <p className="drill-lead">选出情形后，可以看这段机械指法。播放时打开跟做，每一步结束都会停住。</p> : <SourceAlgorithm
-              formula={activeFormula} active={status.active} completed={status.completed} loopGroup={loopGroup} playable={canOperate}
+            {personal?<div className="solve-sequence">{restore.source?<><div className="solve-phases">{restore.source.groups.filter(g=>g.end>g.start).map(g=><button key={g.index} disabled={!canOperate || (personal&&total===0)} aria-pressed={currentGroup===g.index} onClick={()=>{setLoopGroup(null);stage.current?.seek(g.start);}}>{restorePhaseNames[g.text]??g.text}</button>)}<button onClick={()=>exportSession(restore.source!.session)}>下载局面</button></div><div className="solve-tokens" aria-label="真实解序">{restore.source.steps.map((s,i)=><button key={i} disabled={!canOperate || (personal&&total===0)} aria-label={`定位到复原第 ${i+1} 个动作 ${showNotation(s.move.notation)} 前`} aria-current={status.active===i?'step':undefined} className={i<status.completed?'is-done':''} onClick={()=>{setLoopGroup(null);stage.current?.seek(i);}}>{showNotation(s.move.notation)}</button>)}</div>{total===0&&<p>输入局面已经还原，无需转层。</p>}</>:!motionFailed&&<p>录入 → 校正 → 核对 → 生成复原演示</p>}{restore.notice&&<p className="solve-record-note" role="status">{restore.notice}</p>}{restore.error&&!restore.capturing&&<p role="alert">{restore.error}</p>}</div>:<SourceAlgorithm
+              formula={formula} active={status.active} completed={status.completed} loopGroup={loopGroup} playable={canOperate}
               onSeek={step=>{setLoopGroup(null);stage.current?.seek(step);}}/>}
             <div className="cd-current">
               <span
                 className={`cd-phase-dot ${status.playing ? "is-playing" : ""}`}
               />
               <span className="cd-finger">
-                {drill && !watching ? "先认图" : personal&&!restore.source?(motionFailed?"等待重试":"等待录入"):!demonstrationAvailable ? "资料预览" : status.completed === total
+                {personal&&!restore.source?(motionFailed?"等待重试":"等待录入"):!demonstrationAvailable ? "资料预览" : status.completed === total
                   ? (personal?"复原完成":"本段完成")
                   : status.finger || "起始拿法"}
               </span>
               <p>
-                {drill && !watching ? "顶层角度会变。认完再决定要不要看机械指法。" : personal&&!restore.source?(motionFailed?"当前解序可直接恢复。":"先录入并核对六面颜色。"):!demonstrationAvailable ? <>演示校准中，可先对照原表。 <button className="cd-inline-link" onClick={() => openDrawer("details")}>识别与拿法</button></> : status.completed === total
+                {personal&&!restore.source?(motionFailed?"当前解序可直接恢复。":"先录入并核对六面颜色。"):!demonstrationAvailable ? <>演示校准中，可先对照原表。 <button className="cd-inline-link" onClick={() => openDrawer("details")}>识别与拿法</button></> : status.completed === total
                   ? (personal?"六面已还原，可倒退到任一步重新观察。":"核对目标块与已完成部分，再从头跟做。")
                   : status.instruction}
               </p>
-              <span className="cd-phase">{drill && !watching ? "认图" : personal&&!restore.source?(motionFailed?"恢复":"录入"):demonstrationAvailable ? status.phase : "校准中"}</span>
+              <span className="cd-phase">{personal&&!restore.source?(motionFailed?"恢复":"录入"):demonstrationAvailable ? status.phase : "校准中"}</span>
             </div>
             <div className="cd-controls">
               <div className="cd-transport">
@@ -741,34 +587,21 @@ export default function ExhibitionApp() {
                   aria-label={
                     loopGroup !== null ? "取消动作组循环" : "循环当前动作组"
                   }
-                  onClick={() => {
-                    setFollow(false);
-                    setLoopGroup(loopGroup === null ? currentGroup : null);
-                  }}
+                  onClick={() =>
+                    setLoopGroup(loopGroup === null ? currentGroup : null)
+                  }
                 >
                   <Repeat2 size={18} />
                   <span>
                     {loopGroup === null ? "循环组" : `第 ${loopGroup + 1} 组`}
                   </span>
                 </button>
-                <button
-                  className={`cd-loop ${follow ? "is-on" : ""}`}
-                  disabled={!canOperate || (personal && total === 0)}
-                  aria-pressed={follow}
-                  aria-label={follow ? "关闭逐步跟做" : "逐步跟做，每一步播完会停住"}
-                  onClick={() => {
-                    setFollow((value) => !value);
-                    setLoopGroup(null);
-                  }}
-                >
-                  <span>{follow ? "跟做中" : "跟做"}</span>
-                </button>
               </div>
             </div>
           </section>
         </main>
       </div>
-      {!personal && drawer && (drawer === "details" || (compact && !drill)) && (
+      {!personal && drawer && (compact || drawer === "details") && (
         <div className="cd-modal">
           <button
             className="cd-scrim"
@@ -804,7 +637,7 @@ export default function ExhibitionApp() {
                     <X size={19} />
                   </button>
                 </div>
-                <Details formula={activeFormula} />
+                <Details formula={formula} />
               </>
             )}
           </div>

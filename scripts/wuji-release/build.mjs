@@ -63,7 +63,7 @@ if (!u10 && identity !== expectedIdentity) {
   throw Error('Build does not match the published ' + version + ' artifact: ' + identity);
 }
 const changes = u10
-  ? ['Recognition drill for F2L, OLL and PLL with local review', 'Step-by-step follow playback', 'Stage frame loop, narrow-screen pixel ratio and settled pose probe']
+  ? ['Stage frame loop sleeps when idle', 'Narrow screens render at 1x', 'Playback skips the full pose probe and formula list redraw']
   : u8
   ? ['Release HTML title/favicon/description','Available label and formula count footer','Recovery copy removes local-candidate wording','Same-origin security/permissions/cache headers and routes; true404','Runtime and licenses allowlist only']
   : ['Responsive camera, photo import and capture recovery controls','Export and retry from a valid session after motion preparation fails'];

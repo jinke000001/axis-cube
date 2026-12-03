@@ -7,20 +7,17 @@ import{snapshots,DEFAULT_PALETTE}from'../core/cube';
 import type{DemonstratorHandle,FormulaRecord}from'../demonstrator/types';
 import type{TeachingStageProps as BaseProps}from'../demonstrator/TeachingStage';
 import type{RestoreSource}from'../wuji-solve-v1/input';
-interface TeachingStageProps extends BaseProps{personal:boolean;restore:RestoreSource|null;onView?:(view:'solver'|'side'|'back')=>void;stepwise?:boolean;}
+interface TeachingStageProps extends BaseProps{personal:boolean;restore:RestoreSource|null;onView?:(view:'solver'|'side'|'back')=>void;}
 type Source=Pick<FormulaRecord,'id'|'steps'|'groups'|'initialState'>;
 import type{FingerProgram}from'../scene/finger-program';
 import{StageView}from'./stage-view';
 import{isDemonstrationAvailable}from'../wuji-exhibition-u8-r1/availability';
 import{createApprovedProgram,sourceBoundary}from'../wuji-exhibition-u8-r1/program';
 import{keepFrameLoop,writePoseProbe}from'./frame-budget';
-import{advanceFollowStep,followStops}from'./follow-step';
 import{createLru}from'./program-cache';
 const programs=createLru<FingerProgram>(12);
-const followByProgram=new WeakMap<FingerProgram,number[]>();
 const settled=new Quaternion();
 function approvedProgram(id:string){return programs.get(id,()=>createApprovedProgram(id));}
-function stopsFor(program:FingerProgram){let stops=followByProgram.get(program);if(!stops){stops=followStops(program.steps.map(step=>step.start),program.duration);followByProgram.set(program,stops);}return stops;}
 interface Runtime extends DemonstratorHandle{select(f:FormulaRecord,personal:boolean,restore:RestoreSource|null):void;ghost(v:boolean):void;dispose():void;setPlaybackOptions(speed:number,loopGroup:number|null):void;}
 const fingerNames=['','拇指','食指','中指','无名指','小指'];
 const phaseNames:Record<string,string>={TRANSFER:'换握',CONTACT:'接触',TURN:'转层',RELEASE:'释放',HOLD:'稳持',APPROACH:'接近'};
@@ -89,7 +86,7 @@ const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function N
    if(f&&loaded&&program){const i=Math.min(f.index,program.steps.length);view.update(f,states[i],f.complete?undefined:program.steps[i].move);}
    else view.cube.update(selected.initialState,view.palette,settled);
    view.cube.root.visible=!empty;view.render();renderCount++;
-   element.dataset.mode=personal?'personal':'cfop';element.dataset.sourceKey=sourceKey;element.dataset.duration=String(program?.duration??0);element.dataset.time=String(time);element.dataset.speed=String(playbackSpeed);element.dataset.loopCycles=String(loopCycles);element.dataset.lastDelta=String(lastDelta);element.dataset.view=viewName;element.dataset.formula=selected.id;element.dataset.step=String(f?Math.min(f.index,selected.steps.length):0);element.dataset.state=f?states[Math.min(f.index,states.length-1)]:selected.initialState;element.dataset.angle=String(f?.angle??0);element.dataset.phase=f?.stage??'CALIBRATING';element.dataset.playing=String(playing&&canPlay());element.dataset.availability=canPlay()?'available':available()?'loading':'calibrating';element.dataset.contexts='1';element.dataset.generation=String(generation);element.dataset.renderCount=String(renderCount);element.dataset.follow=String(!!latest.current.stepwise);
+   element.dataset.mode=personal?'personal':'cfop';element.dataset.sourceKey=sourceKey;element.dataset.duration=String(program?.duration??0);element.dataset.time=String(time);element.dataset.speed=String(playbackSpeed);element.dataset.loopCycles=String(loopCycles);element.dataset.lastDelta=String(lastDelta);element.dataset.view=viewName;element.dataset.formula=selected.id;element.dataset.step=String(f?Math.min(f.index,selected.steps.length):0);element.dataset.state=f?states[Math.min(f.index,states.length-1)]:selected.initialState;element.dataset.angle=String(f?.angle??0);element.dataset.phase=f?.stage??'CALIBRATING';element.dataset.playing=String(playing&&canPlay());element.dataset.availability=canPlay()?'available':available()?'loading':'calibrating';element.dataset.contexts='1';element.dataset.generation=String(generation);element.dataset.renderCount=String(renderCount);
    if(writePoseProbe(playing)){element.dataset.palette=JSON.stringify(view.palette);element.dataset.camera=JSON.stringify([...view.camera.matrixWorld.elements,...view.camera.projectionMatrix.elements]);if(f)element.dataset.pose=JSON.stringify(['left','right'].map(s=>{const p=f[s as 'left'|'right'];return[p.position.toArray(),p.quaternion.toArray(),p.joints];}));else delete element.dataset.pose;}
    else if(element.dataset.pose||element.dataset.camera){delete element.dataset.pose;delete element.dataset.camera;}
    dirty=false;
@@ -98,8 +95,7 @@ const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function N
    const delta=Math.max(0,(now-last)/1000);last=now;lastDelta=delta;
    if(!playing||!program||!canPlay())return;
    const g=selected.groups.find(group=>group.index===playbackLoop);
-   const stepwise=!!latest.current.stepwise&&playbackLoop===null;
-   const next=stepwise?advanceFollowStep(time,delta,playbackSpeed,program.duration,stopsFor(program)):advancePlayback(time,delta,playbackSpeed,program.duration,g?{start:sourceBoundary(program,g.start),end:sourceBoundary(program,g.end)}:undefined);
+   const next=advancePlayback(time,delta,playbackSpeed,program.duration,g?{start:sourceBoundary(program,g.start),end:sourceBoundary(program,g.end)}:undefined);
    time=next.time;playing=next.playing;loopCycles+=next.cycles;dirty=true;emit(!playing||next.cycles>0);
   };
   const pause=()=>{advanceTo(performance.now());playing=false;dirty=true;emit(true);kick();};
