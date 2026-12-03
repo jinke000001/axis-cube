@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3421 --strictPort",
+    "dev:studio": "vite --config exhibition-u10-r1.vite.config.ts",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 0.0.0.0 --port 3421 --strictPort",
     "start": "npm run build && npm run preview",
