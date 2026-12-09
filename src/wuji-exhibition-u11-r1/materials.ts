@@ -67,7 +67,7 @@ const base = (patch: Partial<SurfaceRecipe> & Pick<SurfaceRecipe, "metalness" | 
 
 export function studioTone(theme: GalleryTheme): StudioTone {
   return theme === "obsidian"
-    ? { background: "#07080c", exposure: 0.74, environmentIntensity: 0.42, sigma: 0.14 }
+    ? { background: "#07080c", exposure: 0.66, environmentIntensity: 0.34, sigma: 0.32 }
     : { background: "#f4f8fb", exposure: 0.96, environmentIntensity: 0.62, sigma: 0.08 };
 }
 
@@ -75,53 +75,55 @@ export function studioTone(theme: GalleryTheme): StudioTone {
 export function handRecipe(edition: Edition, crystal: boolean, theme: GalleryTheme = "obsidian"): SurfaceRecipe {
   if (crystal) {
     return base({
-      color: "#d5e4f0",
+      color: "#f7fbff",
       metalness: 0,
-      roughness: 0.06,
-      clearcoat: 0.55,
-      clearcoatRoughness: 0.08,
-      transmission: 0.55,
-      thickness: 0.02,
+      roughness: 0.08,
+      clearcoat: 0.4,
+      clearcoatRoughness: 0.12,
+      transmission: 0.42,
+      thickness: 0.01,
       ior: 1.45,
-      opacity: 1,
-      envMapIntensity: 1.25,
-      attenuationColor: "#c5dced",
-      attenuationDistance: 0.09,
-      specularIntensity: 1,
-      specularColor: "#f4fbff",
+      opacity: 0.72,
+      envMapIntensity: 0.55,
+      attenuationColor: "#f7fbff",
+      attenuationDistance: 0.9,
+      emissive: "#eaf4ff",
+      emissiveIntensity: 0.16,
+      specularIntensity: 0.55,
+      specularColor: "#ffffff",
     });
   }
   if (edition === "atelier") {
     const light = theme === "glacier";
     return base({
-      color: light ? "#f8e7d4" : "#f0c9a4",
+      color: light ? "#e4b892" : "#f7e6d4",
       metalness: 0,
-      roughness: light ? 0.3 : 0.22,
-      clearcoat: 1,
-      clearcoatRoughness: 0.05,
-      sheen: 0.12,
-      sheenColor: "#ffc48a",
-      sheenRoughness: 0.35,
-      envMapIntensity: light ? 0.34 : 0.48,
-      emissive: "#a86840",
-      emissiveIntensity: light ? 0.1 : 0.16,
-      specularIntensity: 0.5,
+      roughness: light ? 0.34 : 0.2,
+      clearcoat: light ? 0.65 : 1,
+      clearcoatRoughness: light ? 0.16 : 0.1,
+      sheen: light ? 0.2 : 0.22,
+      sheenColor: "#ffd0a4",
+      sheenRoughness: 0.3,
+      envMapIntensity: light ? 0.12 : 0.42,
+      emissive: light ? "#c47a48" : "#f0c4a0",
+      emissiveIntensity: light ? 0.07 : 0.32,
+      specularIntensity: light ? 0.28 : 0.38,
       specularColor: "#ffe0c2",
     });
   }
   const light = theme === "glacier";
-  return base({
-    color: light ? "#242c36" : "#323b46",
-    metalness: 1,
-    roughness: light ? 0.38 : 0.34,
-    clearcoat: 0,
-    clearcoatRoughness: 0.3,
-    envMapIntensity: light ? 0.28 : 0.4,
-    anisotropy: 0.45,
-    anisotropyRotation: 0.8,
-    specularIntensity: light ? 0.45 : 0.55,
-    specularColor: "#b7c4d2",
-  });
+    return base({
+      color: light ? "#a3b0bf" : "#4e5966",
+      metalness: 1,
+      roughness: light ? 0.32 : 0.2,
+      clearcoat: 0,
+      clearcoatRoughness: 0.4,
+      envMapIntensity: light ? 0.34 : 0.72,
+      anisotropy: 0.62,
+      anisotropyRotation: 0.55,
+      specularIntensity: light ? 0.4 : 0.7,
+      specularColor: "#c5d0dc",
+    });
 }
 
 export function armRecipe(role: ArmRole): SurfaceRecipe {

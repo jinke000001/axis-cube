@@ -58,6 +58,10 @@ const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function N
    if(fittedFront||fittedLeft||fittedForwardTop||fittedMiddleWhole||fittedMiddleTip||fittedRing||fittedLower||fittedBack){fit();return;}
    // Fit the hand/cube workspace only on a real resize or preset change.
    // User orbit/zoom and document scrolling keep their camera unchanged.
+   // A narrow portrait must not open the fov, or the close hero shrinks.
+   if(viewName==='solver'&&view.host.clientWidth>0&&view.host.clientWidth<760){
+    view.camera.fov=43;view.camera.updateProjectionMatrix();return;
+   }
    const distance=view.camera.position.distanceTo(view.controls.target);
    view.camera.fov=Math.max(34,2*Math.atan(.28/(2*distance*view.camera.aspect))*180/Math.PI);
    view.camera.updateProjectionMatrix();
@@ -65,7 +69,12 @@ const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function N
   const applyView=(name:'solver'|'side'|'back',smooth=false)=>{
    view.beginShot();
    viewName=name;fittedFront=false;fittedLeft=false;fittedForwardTop=false;fittedMiddleWhole=false;fittedMiddleTip=false;fittedRing=false;fittedLower=false;fittedBack=false;view.camera.fov=36;view.camera.updateProjectionMatrix();view.reset(name==='solver'?'front':name==='back'?'rear':'side');
-   if(name==='solver'){view.camera.position.set(.145,.605,.36);view.controls.target.set(0,.355,0);view.controls.update();}
+   if(name==='solver'){
+    const narrow=view.host.clientWidth>0&&view.host.clientWidth<760;
+    if(narrow){view.camera.fov=43;view.camera.updateProjectionMatrix();view.camera.position.set(.145,.62,.42);view.controls.target.set(0,.33,0);}
+    else{view.camera.position.set(.145,.605,.36);view.controls.target.set(0,.355,0);}
+    view.controls.update();
+   }
    if(name==='back'){view.camera.position.set(.16,.49,-.34);view.controls.target.set(0,.355,0);view.controls.update();}
    if(name==='back'&&selected.steps.some(s=>s.move.kind==='slice'||s.move.face==='D')){view.camera.position.set(.16,.22,-.32);view.controls.target.set(0,.33,0);view.controls.update();}
    if(name==='back'&&program?.steps.some(s=>s.move.kind==='slice'&&s.move.notation==='M')){fittedMiddleWhole=true;view.camera.position.set(.10,.24,-.34);view.controls.target.set(0,.33,0);view.controls.update();}

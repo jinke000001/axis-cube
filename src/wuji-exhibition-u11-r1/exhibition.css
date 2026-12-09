@@ -121,18 +121,17 @@
 
 .u11-bottom {
   position: absolute;
-  left: 50%;
-  bottom: max(14px, env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  width: min(860px, calc(100% - 32px));
+  top: 74px;
+  right: 88px;
+  width: min(520px, 42vw);
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   gap: 8px;
 }
 .u11-formula {
   width: 100%;
-  max-height: 92px;
+  max-height: 64px;
   overflow: auto;
   border-radius: 22px;
   border: 1px solid var(--lg-line);
@@ -544,7 +543,7 @@
   }
   .u11 .lg-group > button,
   .u11 .lg-control { padding-left: 10px; padding-right: 10px; font-size: 13px; }
-  .u11-corner { top: 112px; left: 14px; max-width: calc(100vw - 28px); }
+  .u11-corner { top: 76px; left: 14px; max-width: calc(100vw - 28px); }
   .u11-corner h1 { font-size: 18px; max-width: none; }
   .u11-views {
     top: auto;
@@ -558,7 +557,13 @@
     border-radius: 999px;
   }
   .u11-views > button { width: auto; min-width: 0; padding: 0 10px; }
-  .u11-bottom { width: calc(100% - 20px); }
+  .u11-bottom {
+    top: auto;
+    right: 10px;
+    left: 10px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    width: auto;
+  }
   .u11-import { top: auto; bottom: 210px; left: 14px; }
   .u11-play span { display: none; }
   .u11-play { min-width: 44px; padding: 0 10px; }

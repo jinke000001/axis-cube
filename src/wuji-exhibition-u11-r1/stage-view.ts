@@ -6,7 +6,6 @@ import {
   LinearFilter,
   DirectionalLight,
   DoubleSide,
-  FrontSide,
   Group,
   HemisphereLight,
   Mesh,
@@ -55,6 +54,18 @@ interface Shot {
   ty: number;
   tz: number;
   fov: number;
+}
+
+function softenPeaks(material: MeshPhysicalMaterial, enabled: boolean) {
+  material.onBeforeCompile = enabled
+    ? (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          "#include <dithering_fragment>",
+          "float u11Peak = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b));\nfloat u11Over = max(u11Peak - 0.55, 0.0);\ngl_FragColor.rgb /= 1.0 + u11Over * 3.6;\n#include <dithering_fragment>",
+        );
+      }
+    : () => {};
+  material.customProgramCacheKey = () => (enabled ? "u11-soft-metal" : "u11-plain");
 }
 
 function applyRecipe(material: MeshPhysicalMaterial, recipe: ReturnType<typeof handRecipe>, keepColor = false) {
@@ -377,9 +388,9 @@ export class StageView {
     this.hemi.groundColor.set(dark ? "#1a140f" : "#f3e6d8");
     this.hemi.intensity = dark ? 0.28 : 0.4;
     this.key.color.set(dark ? "#e7eef6" : "#fff6ee");
-    this.key.intensity = dark ? 0.1 : 0.16;
+    this.key.intensity = dark ? 0.012 : 0.035;
     this.rim.color.set(dark ? "#c5d6e8" : "#f7fbfe");
-    this.rim.intensity = dark ? 0.22 : 0.18;
+    this.rim.intensity = dark ? 0.02 : 0.04;
     this.fill.intensity = dark ? 0.06 : 0.16;
   }
 
@@ -430,8 +441,11 @@ export class StageView {
     const shell = handRecipe(this.look.edition, glass, this.look.theme);
     const joint = glass ? shell : armRecipe("graphite");
     for (const entry of this.handMaterials) {
-      applyRecipe(entry.material, entry.role === "joint" ? joint : shell);
-      entry.material.side = glass ? FrontSide : DoubleSide;
+      const recipe = entry.role === "joint" ? joint : shell;
+      applyRecipe(entry.material, recipe);
+      softenPeaks(entry.material, !glass && recipe.metalness === 1);
+      entry.material.depthWrite = !glass;
+      entry.material.side = DoubleSide;
       entry.material.userData.baseEmissive = entry.material.emissive.getHexString();
       entry.material.userData.baseIntensity = entry.material.emissiveIntensity;
     }

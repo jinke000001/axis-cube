@@ -52,16 +52,18 @@ describe("gallery materials", () => {
     const atelier = handRecipe("atelier", false);
     const crystal = handRecipe("mercury", true);
     expect(mercury.metalness).toBe(1);
-    expect(mercury.roughness).toBeGreaterThan(0.2);
-    expect(mercury.roughness).toBeLessThan(0.4);
+    expect(mercury.roughness).toBeGreaterThan(0.15);
+    expect(mercury.roughness).toBeLessThan(0.35);
     expect(mercury.color).not.toBe("#ffffff");
     expect(atelier.metalness).toBe(0);
     expect(atelier.clearcoat).toBeGreaterThan(0.6);
     expect(atelier.specularColor).toBe("#ffe0c2");
     expect(crystal.metalness).toBe(0);
-    expect(crystal.transmission).toBeGreaterThan(0.45);
+    expect(crystal.transmission).toBeGreaterThan(0.4);
     expect(crystal.transmission).toBeLessThan(0.7);
-    expect(crystal.roughness).toBeLessThan(0.08);
+    expect(crystal.opacity).toBeLessThan(0.8);
+    expect(crystal.opacity).toBeGreaterThan(0.6);
+    expect(crystal.roughness).toBeLessThan(0.12);
   });
 
   it("keeps the catalogue whole and the chrome out of the teaching voice", () => {
