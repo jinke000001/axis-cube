@@ -1,0 +1,601 @@
+/* ==========================================================================
+   AXIS U11 · Liquid Glass × Liquid Metal Design Tokens & Optical Primitives
+   Showcase Mode adhering strictly to all 5 Liquid Glass red lines:
+   1. Glass on floating chrome/controls; plain high-contrast plates for dense text & forms.
+   2. Zero glass-on-glass: shared capsules for related controls, >= 8px gap between independent glass.
+   3. Concentric radii: R_outer = padding + R_inner (38px dialog, 32px drawer, 22px popover).
+   4. Asymmetric Light/Dark edges (crisp white inner stroke in Dark; soft dual shadows in Light).
+   5. Complete 3-piece a11y fallbacks (reduced-transparency, contrast/forced-colors, reduced-motion)
+      + zero-animation-tax keyboard navigation + zero idle animation cost.
+   ========================================================================== */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --u11-font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --u11-font-mono:
+    "SFMono-Regular", ui-monospace, Menlo, Monaco, Consolas, monospace;
+
+  /* Geometry & concentric rhythm */
+  --u11-row-sm: 36px;
+  --u11-row-md: 44px;
+  --u11-row-lg: 48px;
+  --u11-safe-gap: 10px;
+  --u11-overlay-pad: 14px;
+  --u11-overlay-btn-r: 24px;
+  --u11-overlay-r: calc(var(--u11-overlay-pad) + var(--u11-overlay-btn-r)); /* 38px */
+  --u11-drawer-pad: 14px;
+  --u11-drawer-inner-r: 18px;
+  --u11-drawer-r: calc(var(--u11-drawer-pad) + var(--u11-drawer-inner-r)); /* 32px */
+  --u11-popover-pad: 8px;
+  --u11-popover-item-r: 14px;
+  --u11-popover-r: calc(var(--u11-popover-pad) + var(--u11-popover-item-r)); /* 22px */
+
+  /* Motion (Quick/Spring balance; disabled cleanly for keyboard & reduced-motion) */
+  --u11-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --u11-dur-fast: 170ms;
+  --u11-dur-open: 260ms;
+
+  /* Studio obsidian atmosphere */
+  --u11-bg-base: #06080c;
+  --u11-stage-backdrop:
+    radial-gradient(ellipse 68% 54% at 50% 34%, rgba(128, 168, 210, 0.14) 0%, rgba(28, 40, 56, 0.1) 42%, rgba(6, 8, 12, 0) 76%),
+    radial-gradient(ellipse 95% 44% at 50% 100%, rgba(164, 194, 224, 0.08) 0%, rgba(6, 8, 12, 0) 70%),
+    linear-gradient(180deg, #070a0f 0%, #0b1017 48%, #05070b 100%);
+  --u11-stage-backdrop-atelier:
+    radial-gradient(ellipse 66% 52% at 50% 34%, rgba(166, 184, 204, 0.14) 0%, rgba(30, 38, 48, 0.08) 44%, rgba(7, 9, 13, 0) 76%),
+    linear-gradient(180deg, #090c11 0%, #0e131b 50%, #07090e 100%);
+
+  /* Typography contrast >= 7:1 primary, >= 4.5:1 (0.82 opacity) secondary on busy reflections */
+  --u11-ink-1: #f4f7fb;
+  --u11-ink-2: rgba(235, 242, 250, 0.82);
+  --u11-ink-3: rgba(214, 226, 240, 0.68);
+  --u11-accent: #a6dcfa;
+  --u11-accent-glow: rgba(124, 198, 242, 0.32);
+
+  /* 4-Tier Frost Gradient (Dark Obsidian Glass) */
+  --u11-t1-bg: rgba(22, 26, 34, 0.56);
+  --u11-t1-bg-hover: rgba(38, 44, 56, 0.72);
+  --u11-t1-blur: 10px;
+  --u11-t1-sat: 155%;
+
+  --u11-t2-bg: rgba(18, 22, 30, 0.76);
+  --u11-t2-blur: 12px;
+  --u11-t2-sat: 165%;
+
+  --u11-t3-bg: rgba(18, 22, 29, 0.72);
+  --u11-t3-blur: 16px;
+  --u11-t3-sat: 160%;
+
+  --u11-t4-bg: rgba(13, 16, 23, 0.90);
+  --u11-t4-blur: 28px;
+  --u11-t4-sat: 175%;
+
+  /* Plain readable surfaces inside overlays (Red Line #1: never glass-on-glass) */
+  --u11-plain-plate: #11151d;
+  --u11-plain-plate-elevated: #171d27;
+  --u11-plain-line: rgba(255, 255, 255, 0.11);
+  --u11-plain-btn-bg: rgba(255, 255, 255, 0.09);
+  --u11-plain-btn-hover: rgba(255, 255, 255, 0.17);
+  --u11-plain-btn-active: rgba(255, 255, 255, 0.22);
+
+  /* Asymmetric Dark Glass Boundaries (white inner rim + subtle dark outer contour) */
+  --u11-glass-border: 1px solid rgba(255, 255, 255, 0.22);
+  --u11-glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.14),
+    0 0 0 1px rgba(0, 0, 0, 0.45),
+    0 10px 28px rgba(0, 0, 0, 0.44);
+  --u11-glass-shadow-overlay:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.12),
+    0 0 0 1px rgba(0, 0, 0, 0.52),
+    0 24px 64px rgba(0, 0, 0, 0.65);
+
+  /* Liquid Mercury Primary CTA */
+  --u11-metal-bg: linear-gradient(
+    158deg,
+    #ffffff 0%,
+    #e5edf6 34%,
+    #c6d3e2 68%,
+    #f2f7fc 100%
+  );
+  --u11-metal-bg-hover: linear-gradient(
+    158deg,
+    #ffffff 0%,
+    #f1f6fc 42%,
+    #d5e1ee 76%,
+    #ffffff 100%
+  );
+  --u11-metal-fg: #090d13;
+  --u11-metal-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 2px rgba(45, 62, 82, 0.28),
+    0 6px 20px rgba(0, 0, 0, 0.42),
+    0 0 24px rgba(188, 220, 248, 0.18);
+
+  /* Lens pill indicator */
+  --u11-lens-bg: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.12) 100%
+  );
+  --u11-lens-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.44),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.18),
+    0 3px 10px rgba(0, 0, 0, 0.32);
+
+  /* Specular cursor sheen */
+  --u11-sheen-color: rgba(255, 255, 255, 0.2);
+
+  /* Scrim */
+  --u11-scrim: rgba(3, 6, 10, 0.56);
+
+  /* Formula finger highlight colors (accessible on dark) */
+  --u11-finger-blue: #7ac0ff;
+  --u11-finger-red: #ff949a;
+  --u11-finger-orange: #f4bd7a;
+
+  /* Solid fallbacks */
+  --u11-solid-surface: #12161e;
+  --u11-solid-control: #1d232e;
+  --u11-solid-border: rgba(255, 255, 255, 0.32);
+}
+
+/* ==========================================================================
+   Cool Glacier Light Mode (Asymmetric: soft layered shadows, minimal stroke)
+   ========================================================================== */
+[data-theme="light"] {
+  color-scheme: light;
+  --u11-bg-base: #e7edf4;
+  --u11-stage-backdrop:
+    radial-gradient(ellipse 70% 56% at 50% 30%, rgba(255, 255, 255, 0.94) 0%, rgba(232, 239, 247, 0.65) 48%, rgba(210, 220, 232, 0.2) 82%),
+    linear-gradient(180deg, #eff3f8 0%, #e1e8f0 52%, #d5dfe9 100%);
+  --u11-stage-backdrop-atelier:
+    radial-gradient(ellipse 70% 56% at 50% 30%, rgba(255, 255, 255, 0.96) 0%, rgba(238, 241, 245, 0.72) 50%, rgba(218, 224, 231, 0.2) 84%),
+    linear-gradient(180deg, #f4f6f9 0%, #e6ebf1 54%, #dce2e9 100%);
+
+  --u11-ink-1: #10151d;
+  --u11-ink-2: #36414f;
+  --u11-ink-3: #526072;
+  --u11-accent: #146394;
+  --u11-accent-glow: rgba(20, 99, 148, 0.18);
+
+  --u11-t1-bg: rgba(255, 255, 255, 0.62);
+  --u11-t1-bg-hover: rgba(255, 255, 255, 0.82);
+  --u11-t1-blur: 10px;
+  --u11-t1-sat: 155%;
+
+  --u11-t2-bg: rgba(255, 255, 255, 0.78);
+  --u11-t2-blur: 12px;
+  --u11-t2-sat: 165%;
+
+  --u11-t3-bg: rgba(255, 255, 255, 0.86);
+  --u11-t3-blur: 14px;
+  --u11-t3-sat: 155%;
+
+  --u11-t4-bg: rgba(250, 252, 255, 0.90);
+  --u11-t4-blur: 28px;
+  --u11-t4-sat: 180%;
+
+  --u11-plain-plate: #f7f9fc;
+  --u11-plain-plate-elevated: #ffffff;
+  --u11-plain-line: rgba(16, 24, 38, 0.1);
+  --u11-plain-btn-bg: rgba(16, 24, 38, 0.06);
+  --u11-plain-btn-hover: rgba(16, 24, 38, 0.12);
+  --u11-plain-btn-active: rgba(16, 24, 38, 0.16);
+
+  /* Light edges: soft dual elevation shadows + top specular catch-light, minimal stroke */
+  --u11-glass-border: 1px solid rgba(255, 255, 255, 0.74);
+  --u11-glass-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    0 0 0 1px rgba(15, 23, 42, 0.06),
+    0 3px 10px rgba(15, 23, 42, 0.08),
+    0 12px 28px rgba(15, 23, 42, 0.07);
+  --u11-glass-shadow-overlay:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    0 0 0 1px rgba(15, 23, 42, 0.07),
+    0 12px 32px rgba(15, 23, 42, 0.12),
+    0 28px 64px rgba(15, 23, 42, 0.1);
+
+  /* Machined Obsidian-Chrome CTA in Light mode */
+  --u11-metal-bg: linear-gradient(
+    158deg,
+    #2d3746 0%,
+    #141923 48%,
+    #0c1017 100%
+  );
+  --u11-metal-bg-hover: linear-gradient(
+    158deg,
+    #3a4658 0%,
+    #1c2330 48%,
+    #121821 100%
+  );
+  --u11-metal-fg: #f8fbff;
+  --u11-metal-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 4px 14px rgba(15, 23, 42, 0.22),
+    0 12px 26px rgba(15, 23, 42, 0.14);
+
+  --u11-lens-bg: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(240, 245, 251, 0.86) 100%
+  );
+  --u11-lens-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 2px 8px rgba(15, 23, 42, 0.1),
+    0 0 0 0.5px rgba(15, 23, 42, 0.07);
+
+  --u11-sheen-color: rgba(255, 255, 255, 0.52);
+  --u11-scrim: rgba(15, 23, 42, 0.24);
+
+  /* Accessible dark ink variants on light surfaces */
+  --u11-finger-blue: #1463b8;
+  --u11-finger-red: #c43642;
+  --u11-finger-orange: #b8620c;
+
+  --u11-solid-surface: #ffffff;
+  --u11-solid-control: #f1f4f8;
+  --u11-solid-border: rgba(15, 23, 42, 0.22);
+}
+
+/* ==========================================================================
+   Reusable Optical Glass Primitives
+   ========================================================================== */
+
+.lg-pill,
+.lg-group,
+.lg-input,
+.lg-card,
+.lg-overlay,
+.lg-popover {
+  position: relative;
+  color: var(--u11-ink-1);
+  border: var(--u11-glass-border);
+  box-shadow: var(--u11-glass-shadow);
+  box-sizing: border-box;
+}
+
+.lg-pill,
+.lg-group {
+  background: var(--u11-t1-bg);
+  -webkit-backdrop-filter: blur(var(--u11-t1-blur)) saturate(var(--u11-t1-sat));
+  backdrop-filter: blur(var(--u11-t1-blur)) saturate(var(--u11-t1-sat));
+  border-radius: 999px;
+}
+
+/* Subtle cursor-reactive metallic rim sheen (zero idle cost) */
+.lg-pill::before,
+.lg-group::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    130px circle at var(--mx, 50%) var(--my, 0%),
+    var(--u11-sheen-color),
+    transparent 65%
+  );
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.lg-pill:hover::before,
+.lg-group:hover::before {
+  opacity: 1;
+}
+
+.lg-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: var(--u11-row-md);
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition:
+    background-color var(--u11-dur-fast) var(--u11-ease-spring),
+    transform var(--u11-dur-fast) var(--u11-ease-spring),
+    color var(--u11-dur-fast) ease;
+}
+
+.lg-pill:hover:not(:disabled) {
+  background: var(--u11-t1-bg-hover);
+  transform: translateY(-0.5px);
+}
+
+.lg-pill:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+.lg-pill-icon {
+  width: var(--u11-row-md);
+  padding: 0;
+}
+
+/* Shared glass capsule group (inner items stay plain, never nested glass) */
+.lg-group {
+  display: inline-flex;
+  align-items: center;
+  height: var(--u11-row-md);
+  padding: 4px;
+  gap: 2px;
+}
+
+.lg-group-item {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 100%;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--u11-ink-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    transform 150ms var(--u11-ease-spring);
+}
+
+.lg-group-item:hover:not(:disabled) {
+  background: var(--u11-plain-btn-hover);
+  color: var(--u11-ink-1);
+}
+
+.lg-group-item:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.lg-group-item[aria-pressed="true"],
+.lg-group-item.is-active {
+  background: var(--u11-lens-bg);
+  color: var(--u11-ink-1);
+  box-shadow: var(--u11-lens-shadow);
+}
+
+.lg-group-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--u11-plain-line);
+  margin: 0 3px;
+  flex-shrink: 0;
+}
+
+/* Liquid Metal Primary Action Pill */
+.lg-metal-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: 40px;
+  min-width: 112px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--u11-metal-bg);
+  color: var(--u11-metal-fg);
+  box-shadow: var(--u11-metal-shadow);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition:
+    transform var(--u11-dur-fast) var(--u11-ease-spring),
+    filter var(--u11-dur-fast) ease,
+    box-shadow var(--u11-dur-fast) ease;
+}
+
+.lg-metal-btn:hover:not(:disabled) {
+  background: var(--u11-metal-bg-hover);
+  transform: translateY(-0.5px);
+}
+
+.lg-metal-btn:active:not(:disabled) {
+  transform: scale(0.972);
+}
+
+.lg-metal-btn:disabled {
+  opacity: 0.36;
+  cursor: default;
+}
+
+/* Tier 2 Frosted Search / Input */
+.lg-input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--u11-row-lg);
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--u11-t2-bg);
+  -webkit-backdrop-filter: blur(var(--u11-t2-blur)) saturate(var(--u11-t2-sat));
+  backdrop-filter: blur(var(--u11-t2-blur)) saturate(var(--u11-t2-sat));
+}
+
+/* Tier 3 Brief Showcase Summary Card (stationary, never scales on hover) */
+.lg-card {
+  padding: 20px;
+  border-radius: 28px;
+  background: var(--u11-t3-bg);
+  -webkit-backdrop-filter: blur(var(--u11-t3-blur)) saturate(var(--u11-t3-sat));
+  backdrop-filter: blur(var(--u11-t3-blur)) saturate(var(--u11-t3-sat));
+  box-shadow: var(--u11-glass-shadow-overlay);
+}
+
+/* Tier 4 Heavy Frosted Overlay & Popover (Concentric Corners) */
+.lg-overlay {
+  padding: var(--u11-overlay-pad);
+  border-radius: var(--u11-overlay-r);
+  background: var(--u11-t4-bg);
+  -webkit-backdrop-filter: blur(var(--u11-t4-blur)) saturate(var(--u11-t4-sat));
+  backdrop-filter: blur(var(--u11-t4-blur)) saturate(var(--u11-t4-sat));
+  box-shadow: var(--u11-glass-shadow-overlay);
+}
+
+.lg-popover {
+  padding: var(--u11-popover-pad);
+  border-radius: var(--u11-popover-r);
+  background: var(--u11-t4-bg);
+  -webkit-backdrop-filter: blur(var(--u11-t4-blur)) saturate(var(--u11-t4-sat));
+  backdrop-filter: blur(var(--u11-t4-blur)) saturate(var(--u11-t4-sat));
+  box-shadow: var(--u11-glass-shadow-overlay);
+}
+
+/* Keyboard zero animation tax & crisp focus visibility */
+.u11-app button:focus-visible,
+.u11-app a:focus-visible,
+.u11-app input:focus-visible,
+.u11-app select:focus-visible {
+  outline: 2px solid var(--u11-accent);
+  outline-offset: 2px;
+  transition: none !important;
+}
+
+/* ==========================================================================
+   Mandatory Browser & 3-Piece Accessibility Fallbacks
+   ========================================================================== */
+
+@supports not (
+  (-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))
+) {
+  .lg-pill,
+  .lg-group,
+  .lg-input {
+    background: var(--u11-solid-control);
+    border: 1px solid var(--u11-solid-border);
+  }
+  .lg-card,
+  .lg-overlay,
+  .lg-popover {
+    background: var(--u11-solid-surface);
+    border: 1px solid var(--u11-solid-border);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .lg-pill,
+  .lg-group,
+  .lg-input,
+  .lg-card,
+  .lg-overlay,
+  .lg-popover,
+  .u11-formula-bar,
+  .u11-scrim {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .lg-pill,
+  .lg-group,
+  .lg-input,
+  .u11-formula-bar {
+    background: var(--u11-solid-control) !important;
+    border: 1px solid var(--u11-solid-border) !important;
+  }
+
+  .lg-card,
+  .lg-overlay,
+  .lg-popover {
+    background: var(--u11-solid-surface) !important;
+    border: 1px solid var(--u11-solid-border) !important;
+  }
+
+  .lg-pill::before,
+  .lg-group::before {
+    display: none !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  [data-theme="dark"],
+  [data-theme="light"] {
+    --u11-ink-2: var(--u11-ink-1);
+    --u11-ink-3: var(--u11-ink-1);
+  }
+
+  .lg-pill,
+  .lg-group,
+  .lg-input,
+  .lg-card,
+  .lg-overlay,
+  .lg-popover,
+  .u11-formula-bar {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: var(--u11-solid-surface) !important;
+    border: 1.5px solid var(--u11-ink-1) !important;
+    box-shadow: none !important;
+  }
+
+  .u11-plain-panel {
+    border: 1.5px solid var(--u11-ink-1) !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .lg-card,
+  .lg-overlay,
+  .lg-popover,
+  .lg-group,
+  .u11-formula-bar,
+  .u11-plain-panel {
+    background: Canvas !important;
+    color: CanvasText !important;
+    border: 1.5px solid CanvasText !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .lg-pill,
+  .lg-input,
+  .lg-group-item,
+  .lg-metal-btn {
+    background: ButtonFace !important;
+    color: ButtonText !important;
+    border: 1.5px solid ButtonBorder !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .u11-app *,
+  .u11-app *::before,
+  .u11-app *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 120ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .lg-pill:hover,
+  .lg-pill:active,
+  .lg-group-item:active,
+  .lg-metal-btn:hover,
+  .lg-metal-btn:active {
+    transform: none !important;
+  }
+
+  .lg-pill::before,
+  .lg-group::before {
+    display: none !important;
+  }
+}
