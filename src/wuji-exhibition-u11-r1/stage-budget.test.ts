@@ -52,12 +52,14 @@ describe("gallery materials", () => {
     const atelier = handRecipe("atelier", false);
     const crystal = handRecipe("mercury", true);
     expect(mercury.metalness).toBe(1);
-    expect(mercury.roughness).toBeLessThan(0.08);
+    expect(mercury.roughness).toBeGreaterThan(0.2);
+    expect(mercury.roughness).toBeLessThan(0.4);
     expect(mercury.color).not.toBe("#ffffff");
-    expect(atelier.metalness).toBeLessThan(0.1);
-    expect(atelier.clearcoat).toBeGreaterThan(0.3);
-    expect(atelier.color?.startsWith("#f")).toBe(true);
-    expect(crystal.transmission).toBeGreaterThan(0.9);
+    expect(atelier.metalness).toBe(0);
+    expect(atelier.clearcoat).toBeGreaterThan(0.6);
+    expect(atelier.specularColor).toBe("#ffe0c2");
+    expect(crystal.metalness).toBe(0);
+    expect(crystal.transmission).toBeGreaterThan(0.7);
     expect(crystal.roughness).toBeLessThan(0.08);
   });
 

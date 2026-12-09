@@ -46,25 +46,25 @@
 
 .u11[data-theme="glacier"] {
   --lg-text: #14161c;
-  --lg-text-dim: #3c4250;
-  --lg-control-bg: rgba(255, 255, 255, 0.5);
-  --lg-control-bg-hover: rgba(255, 255, 255, 0.72);
-  --lg-input-bg: rgba(255, 255, 255, 0.8);
-  --lg-card-bg: rgba(255, 255, 255, 0.84);
-  --lg-overlay-bg: rgba(255, 255, 255, 0.74);
-  --lg-solid: #f7f5f1;
-  --lg-solid-control: #eef1f5;
-  --lg-line: rgba(255, 255, 255, 0.72);
-  --lg-plain: #f6f4f0;
+  --lg-text-dim: #3a4150;
+  --lg-control-bg: rgba(255, 255, 255, 0.62);
+  --lg-control-bg-hover: rgba(255, 255, 255, 0.82);
+  --lg-input-bg: rgba(255, 255, 255, 0.86);
+  --lg-card-bg: rgba(255, 255, 255, 0.88);
+  --lg-overlay-bg: rgba(255, 255, 255, 0.8);
+  --lg-solid: #f7f8f6;
+  --lg-solid-control: #f3f6f9;
+  --lg-line: rgba(255, 255, 255, 0.92);
+  --lg-plain: #f7f6f3;
   --lg-plain-text: #16171c;
   --lg-plain-dim: #3a3e48;
   --lg-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 1px 1px rgba(20, 28, 40, 0.04),
-    0 10px 28px rgba(28, 40, 58, 0.12),
-    0 24px 48px rgba(28, 40, 58, 0.08);
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 0 0 1px rgba(170, 188, 206, 0.45),
+    0 10px 24px rgba(70, 96, 120, 0.14),
+    0 22px 40px rgba(70, 96, 120, 0.08);
   color-scheme: light;
-  background: #e6edf4;
+  background: #f4f8fb;
 }
 
 .u11 button:hover { color: inherit; }

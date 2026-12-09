@@ -474,6 +474,33 @@
 }
 .u11 .net-grid span,
 .u11 .net-grid button { filter: none !important; }
+.u11 .capture-review-net .cube-net {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(72px, 1fr)) !important;
+  grid-template-rows: max-content max-content max-content !important;
+  width: min(340px, 100%) !important;
+  max-width: 340px;
+  height: auto !important;
+  min-height: 0;
+  margin: 8px auto 0;
+  padding: 12px;
+  background: #17191d !important;
+  border-radius: 12px;
+  align-items: start;
+}
+.u11 .capture-review-net .net-face {
+  width: 100%;
+  height: auto !important;
+  aspect-ratio: 1;
+  min-height: 0 !important;
+  background: transparent !important;
+}
+.u11 .capture-review-net .net-grid { height: 100%; }
+.u11 .capture-face-cards { gap: 8px; margin: 6px 0 8px; }
+.u11 .capture-face-card { padding: 6px 4px !important; gap: 4px; }
+.u11 .capture-mini-grid { width: 46px !important; height: 46px !important; background: #121416 !important; }
+.u11 .capture-review-net .cube-net { width: 280px !important; max-width: 280px; }
+.u11 .solve-capture-modal .capture-controls { position: static !important; }
 .u11 .capture-view .camera-grid {
   border-color: rgba(255, 255, 255, 0.88);
   background:
@@ -485,19 +512,31 @@
 
 @media (max-width: 760px) {
   .u11-top {
-    grid-template-columns: 1fr auto;
-    grid-template-areas: "brand tools" "modes modes";
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
   }
-  .u11-brand { grid-area: brand; justify-self: start; }
-  .u11-modes { grid-area: modes; justify-self: center; }
-  .u11-tools { grid-area: tools; }
+  .u11-brand { flex: 0 0 auto; }
+  .u11-tools {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+    gap: 8px;
+    min-width: 0;
+  }
+  .u11-modes { flex: 1 0 100%; justify-content: center; }
   .u11-brand small,
   .u11-hint { display: none; }
   .u11 .lg-control,
-  .u11 .lg-group > button { white-space: nowrap; }
+  .u11 .lg-group,
+  .u11 .lg-group > button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
   .u11 .lg-group > button,
-  .u11 .lg-control { padding-left: 10px; padding-right: 10px; font-size: 12px; }
-  .u11-tools { gap: 6px; }
+  .u11 .lg-control { padding-left: 10px; padding-right: 10px; font-size: 13px; }
   .u11-corner { top: 112px; left: 14px; max-width: 58vw; }
   .u11-corner h1 { font-size: 20px; }
   .u11-views {

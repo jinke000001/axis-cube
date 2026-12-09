@@ -6,6 +6,7 @@ import {
   LinearFilter,
   DirectionalLight,
   DoubleSide,
+  FrontSide,
   Group,
   HemisphereLight,
   Mesh,
@@ -17,8 +18,6 @@ import {
   PMREMGenerator,
   Quaternion,
   Scene,
-  SphereGeometry,
-  TorusGeometry,
   SRGBColorSpace,
   Vector3,
   WebGLRenderer,
@@ -39,7 +38,6 @@ import {
   armRecipe,
   armRoleFromHex,
   cubeBodyRecipe,
-  diskRecipe,
   fingerGlow,
   handRecipe,
   stickerRecipe,
@@ -80,7 +78,9 @@ function applyRecipe(material: MeshPhysicalMaterial, recipe: ReturnType<typeof h
   material.attenuationDistance = recipe.attenuationDistance;
   material.emissive.set(recipe.emissive);
   material.emissiveIntensity = recipe.emissiveIntensity;
-  material.depthWrite = recipe.transmission <= 0;
+  material.specularIntensity = recipe.specularIntensity;
+  material.specularColor.set(recipe.specularColor);
+  material.depthWrite = true;
   material.needsUpdate = true;
 }
 
@@ -98,10 +98,11 @@ function backdropTexture(theme: "obsidian" | "glacier") {
     gradient.addColorStop(0.7, "#10151d");
     gradient.addColorStop(1, "#07080c");
   } else {
-    gradient.addColorStop(0, "#f7fafc");
-    gradient.addColorStop(0.42, "#d5e1ec");
-    gradient.addColorStop(0.62, "#c5d0dc");
-    gradient.addColorStop(1, "#e8eef4");
+    gradient.addColorStop(0, "#fbfcfe");
+    gradient.addColorStop(0.36, "#f4f8fb");
+    gradient.addColorStop(0.55, "#ffffff");
+    gradient.addColorStop(0.72, "#e7f0f7");
+    gradient.addColorStop(1, "#f5f8fb");
   }
   context.fillStyle = gradient;
   context.fillRect(0, 0, 8, 256);
@@ -109,6 +110,39 @@ function backdropTexture(theme: "obsidian" | "glacier") {
   texture.colorSpace = SRGBColorSpace;
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearFilter;
+  return texture;
+}
+
+function platterTexture(theme: "obsidian" | "glacier") {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 512;
+  const context = canvas.getContext("2d");
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearFilter;
+  if (!context) return texture;
+  const gradient = context.createRadialGradient(256, 256, 20, 256, 256, 256);
+  if (theme === "obsidian") {
+    gradient.addColorStop(0, "#9aabbc");
+    gradient.addColorStop(0.55, "#667588");
+    gradient.addColorStop(0.82, "#3a4654");
+    gradient.addColorStop(1, "#121820");
+  } else {
+    gradient.addColorStop(0, "#ffffff");
+    gradient.addColorStop(0.5, "#e7eef5");
+    gradient.addColorStop(0.82, "#d5e0ea");
+    gradient.addColorStop(1, "#f4f8fb");
+  }
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 512, 512);
+  context.strokeStyle = theme === "obsidian" ? "rgba(214,224,234,0.55)" : "rgba(255,255,255,0.9)";
+  context.lineWidth = 3;
+  context.beginPath();
+  context.arc(256, 256, 228, 0, Math.PI * 2);
+  context.stroke();
+  texture.needsUpdate = true;
   return texture;
 }
 
@@ -138,6 +172,7 @@ export class StageView {
   readonly controls: OrbitControls;
   palette: Palette = DEFAULT_PALETTE;
   private readonly disk: Mesh;
+  private diskMap: CanvasTexture | null = null;
   private readonly bodyMaterial = new MeshPhysicalMaterial();
   private readonly stickerMaterials = new Map<string, MeshPhysicalMaterial>();
   private readonly armMaterials: { material: MeshPhysicalMaterial; role: ArmRole }[] = [];
@@ -191,23 +226,19 @@ export class StageView {
     this.rim.position.copy(this.rimBase);
     this.fill.position.set(0.15, 0.4, 1.45);
     this.scene.add(this.ambient, this.hemi, this.key, this.rim, this.fill);
-    const cap = new SphereGeometry(16, 96, 40, 0, Math.PI * 2, 0, 0.09);
-    this.disk = new Mesh(cap, new MeshPhysicalMaterial());
-    this.disk.position.y = 0.006 - 16;
+    this.diskMap = platterTexture("obsidian");
+    this.disk = new Mesh(new CircleGeometry(0.92, 96), new MeshPhysicalMaterial({ map: this.diskMap, roughness: 0.42, metalness: 0.72 }));
+    this.disk.rotateX(-Math.PI / 2);
+    this.disk.position.y = 0.012;
+    this.disk.name = "exhibition-disk";
     this.scene.add(this.disk);
-    const ring = new Mesh(new TorusGeometry(0.72, 0.0035, 12, 96), new MeshPhysicalMaterial());
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.018;
-    ring.name = "stage-ring";
-    this.scene.add(ring);
-    this.armMaterials.push({ material: ring.material as MeshPhysicalMaterial, role: "accent" });
     const shadowMap = contactTexture();
     if (shadowMap) {
       const material = new MeshBasicMaterial({ map: shadowMap, transparent: true, depthWrite: false, toneMapped: false });
       for (const [x, z, radius] of [[0, 0, 0.2], [0.355, -0.09, 0.09], [-0.355, -0.09, 0.09]] as const) {
         const shadow = new Mesh(new CircleGeometry(radius, 40), material);
         shadow.rotation.x = -Math.PI / 2;
-        shadow.position.set(x, 0.012, z);
+        shadow.position.set(x, 0.02, z);
         this.scene.add(shadow);
       }
     }
@@ -340,20 +371,29 @@ export class StageView {
 
   private applyLights() {
     const dark = this.look.theme === "obsidian";
-    this.ambient.color.set(dark ? "#b7c6d8" : "#f4f7fb");
-    this.ambient.intensity = dark ? 0.1 : 0.26;
-    this.hemi.color.set(dark ? "#d7e6f8" : "#ffffff");
-    this.hemi.groundColor.set(dark ? "#05070c" : "#d5dee8");
-    this.hemi.intensity = dark ? 0.3 : 0.68;
-    this.key.color.set(dark ? "#f7fbff" : "#ffffff");
-    this.key.intensity = dark ? 0.55 : 0.7;
-    this.rim.color.set(dark ? "#d5e7ff" : "#f7fbff");
-    this.rim.intensity = dark ? 0.85 : 0.35;
-    this.fill.intensity = dark ? 0.2 : 0.32;
+    this.ambient.color.set(dark ? "#9aabbd" : "#f7fbfe");
+    this.ambient.intensity = dark ? 0.16 : 0.22;
+    this.hemi.color.set(dark ? "#c5d4e4" : "#ffffff");
+    this.hemi.groundColor.set(dark ? "#1a140f" : "#f3e6d8");
+    this.hemi.intensity = dark ? 0.28 : 0.4;
+    this.key.color.set(dark ? "#e7eef6" : "#fff6ee");
+    this.key.intensity = dark ? 0.22 : 0.32;
+    this.rim.color.set(dark ? "#9eb6d0" : "#f4f8fc");
+    this.rim.intensity = dark ? 0.28 : 0.22;
+    this.fill.intensity = dark ? 0.06 : 0.16;
   }
 
   private applyDisk() {
-    applyRecipe(this.disk.material as MeshPhysicalMaterial, diskRecipe(this.look.theme));
+    const next = platterTexture(this.look.theme);
+    const material = this.disk.material as MeshPhysicalMaterial;
+    material.map = next;
+    material.color.set("#ffffff");
+    material.metalness = this.look.theme === "obsidian" ? 0.78 : 0.35;
+    material.roughness = this.look.theme === "obsidian" ? 0.38 : 0.46;
+    material.envMapIntensity = 0.55;
+    material.needsUpdate = true;
+    this.diskMap?.dispose();
+    this.diskMap = next;
   }
 
   private applyBody() {
@@ -386,10 +426,12 @@ export class StageView {
   }
 
   private applyHands() {
-    const shell = handRecipe(this.look.edition, this.crystalActive());
-    const joint = armRecipe("graphite");
+    const glass = this.crystalActive();
+    const shell = handRecipe(this.look.edition, glass, this.look.theme);
+    const joint = glass ? shell : armRecipe("graphite");
     for (const entry of this.handMaterials) {
       applyRecipe(entry.material, entry.role === "joint" ? joint : shell);
+      entry.material.side = glass ? FrontSide : DoubleSide;
       entry.material.userData.baseEmissive = entry.material.emissive.getHexString();
       entry.material.userData.baseIntensity = entry.material.emissiveIntensity;
     }
@@ -587,6 +629,7 @@ export class StageView {
     this.observer.disconnect();
     this.controls.dispose();
     this.backdrop?.dispose();
+    this.diskMap?.dispose();
     this.envTarget?.dispose();
     const geometries = new Set<Mesh["geometry"]>();
     const materials = new Set<Mesh["material"]>();

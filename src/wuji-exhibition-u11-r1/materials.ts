@@ -30,6 +30,8 @@ export interface SurfaceRecipe {
   attenuationDistance: number;
   emissive: string;
   emissiveIntensity: number;
+  specularIntensity: number;
+  specularColor: string;
 }
 
 export interface StudioTone {
@@ -59,68 +61,78 @@ const base = (patch: Partial<SurfaceRecipe> & Pick<SurfaceRecipe, "metalness" | 
   attenuationDistance: patch.attenuationDistance ?? 1e6,
   emissive: patch.emissive ?? "#000000",
   emissiveIntensity: patch.emissiveIntensity ?? 0,
+  specularIntensity: patch.specularIntensity ?? 1,
+  specularColor: patch.specularColor ?? "#ffffff",
 });
 
 export function studioTone(theme: GalleryTheme): StudioTone {
   return theme === "obsidian"
-    ? { background: "#07080c", exposure: 0.84, environmentIntensity: 1.0, sigma: 0.055 }
-    : { background: "#e6edf4", exposure: 1.02, environmentIntensity: 0.92, sigma: 0.07 };
+    ? { background: "#07080c", exposure: 0.86, environmentIntensity: 0.62, sigma: 0.12 }
+    : { background: "#f4f8fb", exposure: 0.96, environmentIntensity: 0.62, sigma: 0.08 };
 }
 
-/** Liquid chrome reads as metal only when the base color is a mid silver, not white. */
-export function handRecipe(edition: Edition, crystal: boolean): SurfaceRecipe {
+/** Liquid chrome stays dark silver. Crystal is a thin dielectric, not a mirror. */
+export function handRecipe(edition: Edition, crystal: boolean, theme: GalleryTheme = "obsidian"): SurfaceRecipe {
   if (crystal) {
     return base({
-      color: "#e8f3f8",
+      color: "#e7f3fb",
       metalness: 0,
-      roughness: 0.03,
-      clearcoat: 0.45,
+      roughness: 0.02,
+      clearcoat: 0.2,
       clearcoatRoughness: 0.04,
-      transmission: 0.96,
-      thickness: 0.018,
-      ior: 1.47,
+      transmission: 0.78,
+      thickness: 0.01,
+      ior: 1.5,
       opacity: 1,
-      envMapIntensity: 1.15,
-      attenuationColor: "#c5daf0",
-      attenuationDistance: 0.22,
+      envMapIntensity: 1.05,
+      attenuationColor: "#d7ecf8",
+      attenuationDistance: 1.2,
+      specularIntensity: 0.45,
+      specularColor: "#e7f4ff",
     });
   }
   if (edition === "atelier") {
+    const light = theme === "glacier";
     return base({
-      color: "#f3e6d4",
+      color: light ? "#f8e7d4" : "#f0c9a4",
       metalness: 0,
-      roughness: 0.46,
-      clearcoat: 0.48,
-      clearcoatRoughness: 0.16,
-      sheen: 0.55,
-      sheenColor: "#ffd8b0",
-      sheenRoughness: 0.4,
-      envMapIntensity: 0.22,
-      emissive: "#8a6848",
-      emissiveIntensity: 0.28,
+      roughness: light ? 0.3 : 0.22,
+      clearcoat: 1,
+      clearcoatRoughness: 0.05,
+      sheen: 0.12,
+      sheenColor: "#ffc48a",
+      sheenRoughness: 0.35,
+      envMapIntensity: light ? 0.34 : 0.48,
+      emissive: "#a86840",
+      emissiveIntensity: light ? 0.1 : 0.16,
+      specularIntensity: 0.5,
+      specularColor: "#ffe0c2",
     });
   }
+  const light = theme === "glacier";
   return base({
-    color: "#8d98a8",
+    color: light ? "#667482" : "#3e4854",
     metalness: 1,
-    roughness: 0.06,
-    clearcoat: 0.62,
-    clearcoatRoughness: 0.05,
-    envMapIntensity: 1.05,
-    anisotropy: 0.22,
-    anisotropyRotation: 0.6,
+    roughness: light ? 0.28 : 0.32,
+    clearcoat: 0.12,
+    clearcoatRoughness: 0.25,
+    envMapIntensity: light ? 0.55 : 0.62,
+    anisotropy: 0.35,
+    anisotropyRotation: 0.7,
+    specularIntensity: 0.85,
+    specularColor: "#d5dee8",
   });
 }
 
 export function armRecipe(role: ArmRole): SurfaceRecipe {
   if (role === "graphite") {
     return base({
-      color: "#2a3138",
+      color: "#242a31",
       metalness: 1,
-      roughness: 0.36,
-      anisotropy: 0.86,
+      roughness: 0.42,
+      anisotropy: 0.9,
       anisotropyRotation: 1.15,
-      envMapIntensity: 0.78,
+      envMapIntensity: 0.45,
     });
   }
   if (role === "rubber") {
@@ -137,13 +149,13 @@ export function armRecipe(role: ArmRole): SurfaceRecipe {
     });
   }
   return base({
-    color: role === "shell" ? "#aeb8c4" : "#9aa6b4",
+    color: role === "shell" ? "#66717e" : "#5c6774",
     metalness: 1,
-    roughness: role === "shell" ? 0.09 : 0.055,
-    clearcoat: 0.22,
-    clearcoatRoughness: 0.08,
-    envMapIntensity: 1.2,
-    anisotropy: 0.12,
+    roughness: role === "shell" ? 0.18 : 0.14,
+    clearcoat: 0.1,
+    clearcoatRoughness: 0.2,
+    envMapIntensity: 0.58,
+    anisotropy: 0.2,
   });
 }
 
