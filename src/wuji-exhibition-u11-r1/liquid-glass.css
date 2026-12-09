@@ -1,0 +1,322 @@
+/* U11 Showcase glass. Scoped so U10/U8 styles stay untouched.
+   Tier 1 controls, tier 2 search, tier 3 summary cards, tier 4 overlays.
+   Default is the obsidian gallery, not the operating-system color scheme. */
+
+.u11 {
+  --lg-row-md: 40px;
+  --lg-row-lg: 48px;
+  --lg-safe-gap: 10px;
+  --lg-dialog-pad: 14px;
+  --lg-dialog-btn-radius: 24px;
+  --lg-dialog-radius: 38px;
+  --lg-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --lg-text: #f4f7fb;
+  --lg-text-dim: rgba(244, 247, 251, 0.84);
+  --lg-control-bg: rgba(10, 14, 20, 0.2);
+  --lg-control-bg-hover: rgba(16, 20, 28, 0.46);
+  --lg-control-blur: 8px;
+  --lg-control-sat: 165%;
+  --lg-input-bg: rgba(8, 10, 14, 0.72);
+  --lg-input-blur: 12px;
+  --lg-input-sat: 150%;
+  --lg-card-bg: rgba(16, 18, 22, 0.72);
+  --lg-card-blur: 12px;
+  --lg-overlay-bg: rgba(12, 14, 18, 0.62);
+  --lg-overlay-blur: 22px;
+  --lg-overlay-sat: 160%;
+  --lg-solid: #12141a;
+  --lg-solid-control: #1c2028;
+  --lg-line: rgba(255, 255, 255, 0.42);
+  --lg-plain: #0e1014;
+  --lg-plain-text: #f5f7fa;
+  --lg-plain-dim: #d5dbe3;
+  --lg-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.16),
+    0 0 0 1px rgba(0, 0, 0, 0.45),
+    0 10px 28px rgba(0, 0, 0, 0.28);
+  color: var(--lg-text);
+  color-scheme: dark;
+  position: relative;
+  height: 100svh;
+  overflow: hidden;
+  background: #07080c;
+  font-family: "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.u11[data-theme="glacier"] {
+  --lg-text: #14161c;
+  --lg-text-dim: #3a4150;
+  --lg-control-bg: rgba(255, 255, 255, 0.62);
+  --lg-control-bg-hover: rgba(255, 255, 255, 0.82);
+  --lg-input-bg: rgba(255, 255, 255, 0.86);
+  --lg-card-bg: rgba(255, 255, 255, 0.88);
+  --lg-overlay-bg: rgba(255, 255, 255, 0.8);
+  --lg-solid: #f7f8f6;
+  --lg-solid-control: #f3f6f9;
+  --lg-line: rgba(255, 255, 255, 0.92);
+  --lg-plain: #f7f6f3;
+  --lg-plain-text: #16171c;
+  --lg-plain-dim: #3a3e48;
+  --lg-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 0 0 1px rgba(170, 188, 206, 0.45),
+    0 10px 24px rgba(70, 96, 120, 0.14),
+    0 22px 40px rgba(70, 96, 120, 0.08);
+  color-scheme: light;
+  background: #f4f8fb;
+}
+
+.u11 button:hover { color: inherit; }
+
+.lg-control,
+.lg-group,
+.lg-input,
+.lg-card,
+.lg-overlay {
+  position: relative;
+  color: var(--lg-text);
+  box-sizing: border-box;
+}
+
+.lg-control,
+.lg-group,
+.lg-input {
+  border: 1px solid var(--lg-line);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.02) 42%, transparent 52%),
+    var(--lg-control-bg);
+  -webkit-backdrop-filter: blur(var(--lg-control-blur)) saturate(var(--lg-control-sat));
+  backdrop-filter: blur(var(--lg-control-blur)) saturate(var(--lg-control-sat));
+  box-shadow: var(--lg-shadow);
+}
+
+.lg-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: var(--lg-row-md);
+  padding: 0 14px;
+  border-radius: 999px;
+  font: inherit;
+  cursor: pointer;
+  transition: transform 180ms var(--lg-ease), background-color 180ms var(--lg-ease);
+}
+
+.lg-control:hover { background: var(--lg-control-bg-hover); }
+.lg-control:active { transform: scale(0.975); }
+
+.lg-group {
+  display: inline-flex;
+  align-items: center;
+  height: var(--lg-row-md);
+  padding: 4px;
+  gap: 2px;
+  border-radius: 999px;
+}
+
+.lg-group > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  align-self: stretch;
+  height: auto;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.lg-group > button:hover,
+.lg-group > button[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.u11[data-theme="glacier"] .lg-group > button:hover,
+.u11[data-theme="glacier"] .lg-group > button[aria-pressed="true"] {
+  background: rgba(16, 20, 28, 0.08);
+}
+
+.lg-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--lg-row-lg);
+  padding: 0 14px;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16), transparent 40%),
+    var(--lg-input-bg);
+  -webkit-backdrop-filter: blur(var(--lg-input-blur)) saturate(var(--lg-input-sat));
+  backdrop-filter: blur(var(--lg-input-blur)) saturate(var(--lg-input-sat));
+}
+
+.lg-input input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+
+.lg-input input::placeholder { color: var(--lg-text-dim); opacity: 1; }
+
+.lg-card {
+  border-radius: 28px;
+  border: 1px solid var(--lg-line);
+  background: var(--lg-card-bg);
+  -webkit-backdrop-filter: blur(var(--lg-card-blur)) saturate(150%);
+  backdrop-filter: blur(var(--lg-card-blur)) saturate(150%);
+  box-shadow: var(--lg-shadow);
+}
+
+.lg-overlay {
+  padding: var(--lg-dialog-pad);
+  border-radius: var(--lg-dialog-radius);
+  border: 1px solid var(--lg-line);
+  background: var(--lg-overlay-bg);
+  -webkit-backdrop-filter: blur(var(--lg-overlay-blur)) saturate(var(--lg-overlay-sat));
+  backdrop-filter: blur(var(--lg-overlay-blur)) saturate(var(--lg-overlay-sat));
+  box-shadow: var(--lg-shadow);
+}
+
+.lg-spot > * { position: relative; z-index: 1; }
+
+.lg-spot::before,
+.lg-spot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.lg-spot::before {
+  padding: 1px;
+  background:
+    radial-gradient(80px 42px at var(--gx, 18%) var(--gy, 0%), rgba(255, 255, 255, 0.95), transparent 64%),
+    linear-gradient(120deg, rgba(255, 255, 255, 0.78), transparent 30%, transparent 70%, rgba(186, 214, 255, 0.55));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  filter: url(#u11-edge);
+}
+
+.lg-spot::after {
+  background: radial-gradient(140px 70px at var(--gx, 30%) var(--gy, 0%), rgba(255, 255, 255, 0.2), transparent 62%);
+  mix-blend-mode: screen;
+}
+
+.u11[data-theme="glacier"] .lg-spot::after { mix-blend-mode: soft-light; opacity: 0.9; }
+
+.u11 :focus-visible {
+  outline: 2px solid var(--lg-text);
+  outline-offset: 3px;
+  transition: none;
+}
+
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .u11 .lg-control,
+  .u11 .lg-group,
+  .u11 .lg-input { background: var(--lg-solid-control); }
+  .u11 .lg-card,
+  .u11 .lg-overlay { background: var(--lg-solid); }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .u11 .lg-control,
+  .u11 .lg-group,
+  .u11 .lg-input,
+  .u11 .lg-card,
+  .u11 .lg-overlay,
+  .u11 .u11-formula {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background-image: none !important;
+    border: 1px solid var(--lg-text) !important;
+  }
+  .u11 .lg-control,
+  .u11 .lg-group,
+  .u11 .lg-input,
+  .u11 .u11-formula { background: var(--lg-solid-control) !important; }
+  .u11 .lg-card,
+  .u11 .lg-overlay { background: var(--lg-solid) !important; }
+  .u11 .lg-spot::before,
+  .u11 .lg-spot::after { display: none !important; }
+}
+
+@media (prefers-contrast: more) {
+  .u11 {
+    --lg-text-dim: var(--lg-text);
+  }
+  .u11 .lg-control,
+  .u11 .lg-group,
+  .u11 .lg-input,
+  .u11 .lg-card,
+  .u11 .lg-overlay,
+  .u11 .u11-formula,
+  .u11 .u11-plain,
+  .u11 .u11-case {
+    border: 1.5px solid var(--lg-text) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background-image: none !important;
+  }
+  .u11 .lg-control,
+  .u11 .lg-group,
+  .u11 .lg-input,
+  .u11 .lg-card,
+  .u11 .lg-overlay,
+  .u11 .u11-formula { background: var(--lg-solid) !important; }
+  .u11 .lg-spot::before,
+  .u11 .lg-spot::after { display: none !important; }
+}
+
+@media (forced-colors: active) {
+  .u11 .lg-control,
+  .u11 .lg-group,
+  .u11 .lg-input,
+  .u11 .lg-card,
+  .u11 .lg-overlay,
+  .u11 .u11-formula,
+  .u11 .u11-plain-panel,
+  .u11 .u11-prose {
+    forced-color-adjust: auto !important;
+    background: Canvas !important;
+    color: CanvasText !important;
+    border: 1.5px solid CanvasText !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .u11 button,
+  .u11 a {
+    background: ButtonFace !important;
+    color: ButtonText !important;
+    border-color: ButtonBorder !important;
+  }
+  .u11 .lg-spot::before,
+  .u11 .lg-spot::after { display: none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .u11 .lg-control,
+  .u11 .lg-group > button,
+  .u11 .u11-play,
+  .u11 .u11-sheet,
+  .u11 .u11-webgl {
+    transition: none !important;
+    animation: none !important;
+    transform: none !important;
+  }
+}
