@@ -59,7 +59,8 @@ describe("gallery materials", () => {
     expect(atelier.clearcoat).toBeGreaterThan(0.6);
     expect(atelier.specularColor).toBe("#ffe0c2");
     expect(crystal.metalness).toBe(0);
-    expect(crystal.transmission).toBeGreaterThan(0.7);
+    expect(crystal.transmission).toBeGreaterThan(0.45);
+    expect(crystal.transmission).toBeLessThan(0.7);
     expect(crystal.roughness).toBeLessThan(0.08);
   });
 

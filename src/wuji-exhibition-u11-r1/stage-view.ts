@@ -377,9 +377,9 @@ export class StageView {
     this.hemi.groundColor.set(dark ? "#1a140f" : "#f3e6d8");
     this.hemi.intensity = dark ? 0.28 : 0.4;
     this.key.color.set(dark ? "#e7eef6" : "#fff6ee");
-    this.key.intensity = dark ? 0.22 : 0.32;
-    this.rim.color.set(dark ? "#9eb6d0" : "#f4f8fc");
-    this.rim.intensity = dark ? 0.28 : 0.22;
+    this.key.intensity = dark ? 0.1 : 0.16;
+    this.rim.color.set(dark ? "#c5d6e8" : "#f7fbfe");
+    this.rim.intensity = dark ? 0.22 : 0.18;
     this.fill.intensity = dark ? 0.06 : 0.16;
   }
 

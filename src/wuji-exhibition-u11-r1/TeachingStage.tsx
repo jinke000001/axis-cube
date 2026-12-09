@@ -65,7 +65,7 @@ const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function N
   const applyView=(name:'solver'|'side'|'back',smooth=false)=>{
    view.beginShot();
    viewName=name;fittedFront=false;fittedLeft=false;fittedForwardTop=false;fittedMiddleWhole=false;fittedMiddleTip=false;fittedRing=false;fittedLower=false;fittedBack=false;view.camera.fov=36;view.camera.updateProjectionMatrix();view.reset(name==='solver'?'front':name==='back'?'rear':'side');
-   if(name==='solver'){view.camera.position.set(.28,1.05,.92);view.controls.target.set(0,.2,0);view.controls.update();}
+   if(name==='solver'){view.camera.position.set(.145,.605,.36);view.controls.target.set(0,.355,0);view.controls.update();}
    if(name==='back'){view.camera.position.set(.16,.49,-.34);view.controls.target.set(0,.355,0);view.controls.update();}
    if(name==='back'&&selected.steps.some(s=>s.move.kind==='slice'||s.move.face==='D')){view.camera.position.set(.16,.22,-.32);view.controls.target.set(0,.33,0);view.controls.update();}
    if(name==='back'&&program?.steps.some(s=>s.move.kind==='slice'&&s.move.notation==='M')){fittedMiddleWhole=true;view.camera.position.set(.10,.24,-.34);view.controls.target.set(0,.33,0);view.controls.update();}

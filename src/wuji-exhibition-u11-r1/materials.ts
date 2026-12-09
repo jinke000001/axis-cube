@@ -67,7 +67,7 @@ const base = (patch: Partial<SurfaceRecipe> & Pick<SurfaceRecipe, "metalness" | 
 
 export function studioTone(theme: GalleryTheme): StudioTone {
   return theme === "obsidian"
-    ? { background: "#07080c", exposure: 0.86, environmentIntensity: 0.62, sigma: 0.12 }
+    ? { background: "#07080c", exposure: 0.74, environmentIntensity: 0.42, sigma: 0.14 }
     : { background: "#f4f8fb", exposure: 0.96, environmentIntensity: 0.62, sigma: 0.08 };
 }
 
@@ -75,20 +75,20 @@ export function studioTone(theme: GalleryTheme): StudioTone {
 export function handRecipe(edition: Edition, crystal: boolean, theme: GalleryTheme = "obsidian"): SurfaceRecipe {
   if (crystal) {
     return base({
-      color: "#e7f3fb",
+      color: "#d5e4f0",
       metalness: 0,
-      roughness: 0.02,
-      clearcoat: 0.2,
-      clearcoatRoughness: 0.04,
-      transmission: 0.78,
-      thickness: 0.01,
-      ior: 1.5,
+      roughness: 0.06,
+      clearcoat: 0.55,
+      clearcoatRoughness: 0.08,
+      transmission: 0.55,
+      thickness: 0.02,
+      ior: 1.45,
       opacity: 1,
-      envMapIntensity: 1.05,
-      attenuationColor: "#d7ecf8",
-      attenuationDistance: 1.2,
-      specularIntensity: 0.45,
-      specularColor: "#e7f4ff",
+      envMapIntensity: 1.25,
+      attenuationColor: "#c5dced",
+      attenuationDistance: 0.09,
+      specularIntensity: 1,
+      specularColor: "#f4fbff",
     });
   }
   if (edition === "atelier") {
@@ -111,16 +111,16 @@ export function handRecipe(edition: Edition, crystal: boolean, theme: GalleryThe
   }
   const light = theme === "glacier";
   return base({
-    color: light ? "#667482" : "#3e4854",
+    color: light ? "#242c36" : "#323b46",
     metalness: 1,
-    roughness: light ? 0.28 : 0.32,
-    clearcoat: 0.12,
-    clearcoatRoughness: 0.25,
-    envMapIntensity: light ? 0.55 : 0.62,
-    anisotropy: 0.35,
-    anisotropyRotation: 0.7,
-    specularIntensity: 0.85,
-    specularColor: "#d5dee8",
+    roughness: light ? 0.38 : 0.34,
+    clearcoat: 0,
+    clearcoatRoughness: 0.3,
+    envMapIntensity: light ? 0.28 : 0.4,
+    anisotropy: 0.45,
+    anisotropyRotation: 0.8,
+    specularIntensity: light ? 0.45 : 0.55,
+    specularColor: "#b7c4d2",
   });
 }
 

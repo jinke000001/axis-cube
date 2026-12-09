@@ -37,7 +37,7 @@ export function buildStudio(theme: GalleryTheme) {
     scene.background = new Color("#0c1218");
     scene.add(
       new Mesh(new SphereGeometry(8, 32, 16), new MeshBasicMaterial({ color: "#101820", side: BackSide })),
-      panel("#8ea4b8", 4.2, 0.55, 0.1, 1.7, 1.35),
+      panel("#5d7388", 4.6, 0.7, 0.1, 1.55, 1.2),
       panel("#6d8298", 0.55, 2.1, -2.05, 0.9, 0.2),
       panel("#1a2430", 2.4, 1.6, 1.8, 0.7, -1.2),
       floor("#07090d", -0.4),
