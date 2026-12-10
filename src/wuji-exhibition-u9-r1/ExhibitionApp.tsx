@@ -354,7 +354,7 @@ export default function ExhibitionApp({
     const selected = formula.case;
     const search = queryRef.current.trim().toLowerCase();
     if (search && !`${selected.stage} ${String(selected.sourceNumber).padStart(2, "0")} ${selected.sourceNumber} ${selected.name} ${selected.category} ${selected.algorithm} ${selected.recognition}`.toLowerCase().includes(search)) setQuery("");
-    document.title = `${formula.case.stage} ${String(formula.case.sourceNumber).padStart(2, "0")} · CFOP 指法演示 · AXIS`;
+    document.title = `${formula.case.stage} ${String(formula.case.sourceNumber).padStart(2, "0")} · CFOP 指法演示 · AXIS 双臂魔方`;
   }, [formula]);
   useEffect(() => {
     if (retired || missing) navigate("/library", true);
@@ -412,7 +412,7 @@ export default function ExhibitionApp({
     };
   }, [drawer, compact]);
 
-  useEffect(()=>{stage.current?.pause();setLoopGroup(null);setLoopMode("off");setUndoHint("");setDrawer(null);if(!personal)flow.closeCapture();document.title=personal?'还原我的魔方 · AXIS':document.title;},[personal,flow]);
+  useEffect(()=>{stage.current?.pause();setLoopGroup(null);setLoopMode("off");setUndoHint("");setDrawer(null);if(!personal)flow.closeCapture();document.title=personal?'还原我的魔方 · AXIS 双臂魔方':document.title;},[personal,flow]);
   const modeTo=(own:boolean)=>{
     stage.current?.pause();
     navigate(own?'/solve':formulaHref(formula.case.id,formula.variant));
@@ -706,10 +706,10 @@ export default function ExhibitionApp({
             choose(CFOP_CASES[0]);
           }}
           className="cd-brand"
-          aria-label="AXIS 公式目录"
+          aria-label="AXIS 双臂魔方公式目录"
         >
           <span className="cd-brand-mark">A</span>
-          <strong>AXIS</strong>
+          <strong>AXIS 双臂魔方</strong>
           <span>机械指法展台</span>
         </a>
         <nav className="solve-modes" aria-label="展台模式"><button aria-pressed={!personal} onClick={()=>modeTo(false)}>CFOP公式</button><button aria-pressed={personal} onClick={()=>modeTo(true)}>还原我的魔方</button></nav>

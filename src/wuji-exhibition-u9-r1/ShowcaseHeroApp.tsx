@@ -92,6 +92,10 @@ export default function ShowcaseHeroApp({
     Partial<Record<"gan-pll-08" | "gan-pll-21", FormulaRecord>>
   >({});
 
+  useEffect(() => {
+    document.title = "AXIS 双臂魔方";
+  }, []);
+
   const prefersReducedMotion = useMemo(
     () =>
       typeof window !== "undefined" &&
@@ -362,7 +366,7 @@ export default function ShowcaseHeroApp({
                   <div className="cd-hero-brand">
                     <span className="cd-brand-mark">A</span>
                     <div>
-                      <strong>AXIS · 灵巧手魔方竞速展台</strong>
+                      <strong>AXIS 双臂魔方</strong>
                       <span>{heroTelemetryLabel}</span>
                     </div>
                   </div>
