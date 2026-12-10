@@ -78,18 +78,37 @@ const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function N
    if(portraitHero||portraitNarrow){
     if(Math.abs(aspect-lastFitAspect)>1e-3){
      lastFitAspect=aspect;
-     const clampedAspect=Math.max(.38,aspect);
-     const portraitFov=portraitHero?33:36;
-     const targetSpan=portraitHero?.72:.44;
-     const baseDistance=portraitHero?.592:.719;
-     const requiredDistance=Math.max(baseDistance,targetSpan/(2*Math.tan((portraitFov*Math.PI)/360)*clampedAspect));
-     const offset=view.camera.position.clone().sub(view.controls.target);
-     if(offset.lengthSq()<1e-8)offset.set(.04,.28,.52);
-     offset.setLength(requiredDistance);
-     view.camera.position.copy(view.controls.target).add(offset);
-     view.camera.fov=portraitFov;
-     view.camera.updateProjectionMatrix();
-     view.controls.update();
+     if(portraitHero){
+      // Phone portrait used to back the camera up until a 0.72-wide arm span
+      // fit the width. On 390×844 at the 5.00s solve pose that left the hands
+      // and cube at about 27% of the height. Moving in to 0.9, and raising the
+      // look target, puts that cluster near 43% of the height and back in the
+      // vertical middle. Motion data is untouched.
+      const portraitFov=33;
+      const requiredDistance=.9;
+      const look=view.camera.position.clone().set(.04,.28,.52).setLength(requiredDistance);
+      const anchorY=.315;
+      // Raise the look target so the closer portrait framing sits in the middle
+      // of the screen instead of crowding the top switches.
+      view.camera.position.set(look.x,anchorY+look.y,look.z);
+      view.controls.target.set(0,anchorY+.08,0);
+      view.camera.fov=portraitFov;
+      view.camera.updateProjectionMatrix();
+      view.controls.update();
+     }else{
+      const clampedAspect=Math.max(.38,aspect);
+      const portraitFov=36;
+      const targetSpan=.44;
+      const baseDistance=.719;
+      const requiredDistance=Math.max(baseDistance,targetSpan/(2*Math.tan((portraitFov*Math.PI)/360)*clampedAspect));
+      const offset=view.camera.position.clone().sub(view.controls.target);
+      if(offset.lengthSq()<1e-8)offset.set(.04,.28,.52);
+      offset.setLength(requiredDistance);
+      view.camera.position.copy(view.controls.target).add(offset);
+      view.camera.fov=portraitFov;
+      view.camera.updateProjectionMatrix();
+      view.controls.update();
+     }
     }
     return;
    }
