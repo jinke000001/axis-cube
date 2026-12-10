@@ -210,7 +210,13 @@ export class WujiSampleView {
       }
     }
     const aspect=Math.max(.36,this.camera.aspect||1);
-    const aspectScale=aspect<1?Math.min(5.2,1.95/aspect):1;
+    const wideScale=aspect<1?Math.min(5.2,1.95/aspect):1;
+    // Portrait ortho cuts used to retreat until the full arm span fit, which
+    // left the hands as a thin band. Front and top are wide, flat shots, so
+    // they come in further. The side profile is already tall, so it only
+    // comes in halfway. Never closer than the landscape cut (scale 1).
+    const portraitFactor=cut==='side'?.5:.26;
+    const aspectScale=aspect<1?Math.max(1,wideScale*portraitFactor):1;
     this.camera.fov=15;
     if(cut==='front'){
       this.camera.position.set(0,.355,1.56*aspectScale);

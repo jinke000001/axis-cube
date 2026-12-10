@@ -2060,3 +2060,34 @@
   }
 }
 
+/* Phone portrait premiere: the preset pill and 「跳过片头」 must stay within
+   two rows. At 390px the three preset labels otherwise wrap, and the skip
+   button drops to a third row. */
+@media (max-width: 520px) {
+  .cd-hero-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .cd-hero-top-controls {
+    width: 100%;
+    gap: 6px;
+  }
+
+  .cd-hero-Presets {
+    display: flex;
+    width: 100%;
+    flex-wrap: nowrap;
+    box-sizing: border-box;
+  }
+
+  .cd-hero-Presets button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 5px 4px;
+    font-size: 10px;
+    text-align: center;
+  }
+}
+
