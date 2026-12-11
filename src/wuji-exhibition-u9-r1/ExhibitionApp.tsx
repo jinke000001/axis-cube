@@ -712,7 +712,7 @@ export default function ExhibitionApp({
           <strong>AXIS 双臂魔方</strong>
           <span>机械指法展台</span>
         </a>
-        <nav className="solve-modes" aria-label="展台模式"><button aria-pressed={!personal} onClick={()=>modeTo(false)}>CFOP公式</button><button aria-pressed={personal} onClick={()=>modeTo(true)}>还原我的魔方</button></nav>
+        <nav className="solve-modes" aria-label="展台模式"><button aria-pressed={!personal} onClick={()=>modeTo(false)}>公式库</button><button aria-pressed={personal} onClick={()=>modeTo(true)}>还原我的魔方</button></nav>
         <div className="cd-header-right">
           <button
             type="button"
@@ -923,7 +923,7 @@ export default function ExhibitionApp({
               )}
               <span className="cd-stage-caption">
                 {status.playing
-                  ? "MECHANICAL DEMONSTRATION"
+                  ? "正在演示"
                   : "拖动观察 · 双指缩放"}
               </span>
               <span className="cd-orientation-pill" aria-label="实物魔方当前持方中心色">
@@ -1111,7 +1111,7 @@ export default function ExhibitionApp({
                     title="X 光蓝图轮廓透视 (X)"
                     onClick={() => setXrayMode((v) => !v)}
                   >
-                    <span>X-RAY 透视</span>
+                    <span>X光透视</span>
                   </button>
                   <button
                     type="button"
@@ -1201,7 +1201,7 @@ export default function ExhibitionApp({
                       智能跟拍
                     </button>
                     <label className="cd-speed" title="调整教学原速倍率">
-                      <span>速度</span>
+                      <span>倍速</span>
                       <select
                         aria-label="演示速度"
                         disabled={

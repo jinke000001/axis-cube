@@ -410,7 +410,7 @@ export default function ShowcaseHeroApp({
                         className={headerCut === "xray-front" ? "is-active" : ""}
                         onClick={() => setHeroCutPhase("xray-front")}
                       >
-                        正视 X-RAY
+                        正视透视
                       </button>
                       <button
                         type="button"
@@ -462,7 +462,7 @@ export default function ShowcaseHeroApp({
                           setTimerResetGen((n) => n + 1);
                         }}
                       >
-                        PLL 08 · T-Perm
+                        PLL 08 · T排列
                       </button>
                       <button
                         type="button"
@@ -474,7 +474,7 @@ export default function ShowcaseHeroApp({
                           setTimerResetGen((n) => n + 1);
                         }}
                       >
-                        PLL 21 · Na-Perm
+                        PLL 21 · Na排列
                       </button>
                     </div>
                     <button
@@ -500,8 +500,8 @@ export default function ShowcaseHeroApp({
                       <span className="cd-hero-timer-value">{heroTimerDisplay}</span>
                     </div>
                     <div className="cd-hero-headline-group">
-                      <h2>YOU CAN SEE EVERY TURN</h2>
-                      <p className="cd-hero-subtitle">极速复原，拆解每一记指尖拨层</p>
+                      <h2>极速复原，拆解每一记指尖拨层</h2>
+                      <p className="cd-hero-en">YOU CAN SEE EVERY TURN</p>
                     </div>
                     <p className="cd-hero-desc">双臂灵巧手实时复原 · 可切换分步教学</p>
                   </div>
