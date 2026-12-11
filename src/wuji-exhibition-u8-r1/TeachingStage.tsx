@@ -39,7 +39,7 @@ const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function N
   let view:PaletteView;
   try{view=new PaletteView(element);view.renderer.domElement.style.width='100%';view.renderer.domElement.style.height='100%';}catch{const error='这台设备暂时无法显示三维画面。识别图与原表仍可查看。';setFailure(error);latest.current.onStatus({ready:false,playing:false,completed:0,active:0,phase:'三维不可用',finger:'',instruction:'',error});return;}
   let selected:Source=latest.current.formula,selectedStage=latest.current.formula.case.stage,personal=false,empty=false,sourceKey="",baseProgram:FingerProgram|undefined,program:FingerProgram|undefined,states:string[]=[],personalSubstages:ExplainableSubstage[]=[],focusEnabled=!!latest.current.focusTarget,currentPlaybackMode:StagePlaybackMode=latest.current.playbackMode??'teaching',heroModeNow=!!latest.current.heroMode,autoPlayNow=!!latest.current.autoPlay,xrayModeNow=!!latest.current.xrayMode,orthoCutNow:StageOrthoCut=latest.current.orthoCut??'off',time=0,playing=false,loaded=false,disposed=false,dirty=true,last=performance.now(),frameId=0,generation=0,renderCount=0,lastEmit=0,error='',viewName:'solver'|'side'|'back'='solver',lastFitAspect=-1,fittedFront=false,fittedLeft=false,fittedForwardTop=false,fittedMiddleWhole=false,fittedMiddleTip=false,fittedRing=false,fittedLower=false,fittedBack:false|'upper'|'lower'=false;
-  let playbackSpeed=latest.current.speed,playbackLoop:number|null=null,playbackLoopMode:StageLoopMode=latest.current.loopMode??'off',playbackFollowMode:StageFollowMode=latest.current.followMode??'off',autoCamera=!!latest.current.autoCamera,lastAutoStep=-1,loopCycles=0,lastDelta=0,stopTarget:number|null=null;
+  let playbackSpeed=latest.current.speed,playbackLoop:number|null=null,playbackLoopMode:StageLoopMode=latest.current.loopMode??'off',playbackFollowMode:StageFollowMode=latest.current.followMode??'off',autoCamera=!!latest.current.autoCamera,lastAutoStep=-1,loopCycles=0,lastDelta=0,stopTarget:number|null=null,heroSolidArmed=false;
   const competitionCache=new Map<string,FingerProgram>();
   const getCachedCompetition=(src:FingerProgram|undefined,key:string,own:boolean,precompiled?:FingerProgram):FingerProgram|undefined=>{
    if(!src)return undefined;
@@ -232,8 +232,14 @@ const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function N
   function animate(now:number){
    frameId=0;
    if(disposed)return;
+   // Shader setup for the first solid hero frame can stall the main thread.
+   // Snap back to the opening pose the poster shows, and do not bill that stall
+   // against the next frame, so the handoff does not skip ahead.
+   let holdHeroClock=false;
+   if(heroSolidArmed&&!xrayModeNow){heroSolidArmed=false;time=0;last=now;holdHeroClock=true;}
    advanceTo(now);
    if(dirty){try{draw();}catch{error='三维演示暂时中断，请重新加载后继续。';playing=false;dirty=false;emit(true);}}
+   if(holdHeroClock)last=performance.now();
    if(playing||dirty)frameId=requestAnimationFrame(animate);
   }
   const wake=()=>{if(!disposed&&!frameId){last=performance.now();frameId=requestAnimationFrame(animate);}};
@@ -336,7 +342,7 @@ const TeachingStage=forwardRef<DemonstratorHandle,TeachingStageProps>(function N
    setView:applyView,resetView(){applyView(viewName);},ghost(v){if(loaded)view.ghost(v);dirty=true;wake();},
    setFocusEnabled(v){focusEnabled=v;dirty=true;wake();},
    setAutoCamera(v){autoCamera=v;lastAutoStep=-1;if(v)checkAutoCamera();},
-   setXrayMode(v){xrayModeNow=v;view.setXrayMode(v);dirty=true;wake();},
+   setXrayMode(v){xrayModeNow=v;if(heroModeNow&&!v)heroSolidArmed=true;view.setXrayMode(v);dirty=true;wake();},
    setExploded(v){view.setExploded(v);dirty=true;wake();},
    setOrthoCut(v){const was=orthoCutNow;orthoCutNow=v;if(v!=='off')view.setOrthoCut(v);else if(was!=='off')applyView(viewName);dirty=true;wake();},
    dispose(){disposed=true;cancelAnimationFrame(frameId);frameId=0;resize.disconnect();view.controls.removeEventListener('change',change);document.removeEventListener('visibilitychange',hidden);window.removeEventListener('axis:app-pause',pause);view.renderer.domElement.removeEventListener('webglcontextlost',contextLost);view.dispose();view.renderer.forceContextLoss();view.renderer.domElement.remove();},

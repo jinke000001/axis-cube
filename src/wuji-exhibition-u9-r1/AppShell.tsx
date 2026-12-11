@@ -23,6 +23,7 @@ function shouldOpenHeroOnBoot(): boolean {
 }
 
 const INITIAL_HERO = shouldOpenHeroOnBoot();
+let initialPosterShell = INITIAL_HERO;
 
 // Pre-fire the active branch chunks immediately in parallel with the GLB preload.
 if (typeof window !== "undefined") {
@@ -38,6 +39,9 @@ const LazyShowcaseHeroApp = lazy(() => import("./ShowcaseHeroApp"));
 const LazyExhibitionApp = lazy(() => import("./ExhibitionApp"));
 
 function NothingBootShell() {
+  if (initialPosterShell) {
+    return <div className="cd-boot-shell is-poster" role="status" aria-label="正在加载展台" />;
+  }
   return (
     <div className="cd-boot-shell" role="status" aria-label="正在加载展台">
       <div className="cd-boot-reticle" aria-hidden="true" />
@@ -54,6 +58,7 @@ export default function AppShell() {
   const [heroRunKey, setHeroRunKey] = useState(0);
 
   const exitHeroToLibrary = useCallback(() => {
+    initialPosterShell = false;
     try {
       window.sessionStorage.setItem(HERO_SEEN_KEY, "1");
     } catch {
@@ -63,6 +68,7 @@ export default function AppShell() {
   }, []);
 
   const exitHeroToSolve = useCallback(() => {
+    initialPosterShell = false;
     try {
       window.sessionStorage.setItem(HERO_SEEN_KEY, "1");
     } catch {

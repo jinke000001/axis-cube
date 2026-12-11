@@ -1,7 +1,9 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { SOLVED } from "../core/cube";
 import type { DemonstratorHandle, DemonstratorStatus, FormulaRecord } from "../demonstrator/types";
 import TeachingStage, { type StageOrthoCut } from "../wuji-exhibition-u8-r1/TeachingStage";
+import HeroPoster from "./HeroPoster";
+import { heroSubtitle, isSolidHeroFrame, visibleHeroCut } from "./hero-poster";
 import { preloadWujiHandsModel } from "../wuji-samples/view";
 import type { HeroStageRestoreSource } from "./hero-solve54-data";
 import {
@@ -85,6 +87,11 @@ export default function ShowcaseHeroApp({
   onExitToSolve,
 }: ShowcaseHeroAppProps) {
   const stage = useRef<DemonstratorHandle>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const [posterOn, setPosterOn] = useState(true);
+  const [adoptedPoster] = useState(
+    () => typeof document !== "undefined" && document.getElementById("axis-boot-poster") != null,
+  );
   const [status, setStatus] = useState<DemonstratorStatus>(HERO_EMPTY_STATUS);
   const [heroShowcase, setHeroShowcase] = useState<HeroShowcaseKey>("solve-54");
   const [solve54Restore, setSolve54Restore] = useState<HeroStageRestoreSource | null>(null);
@@ -95,6 +102,37 @@ export default function ShowcaseHeroApp({
   useEffect(() => {
     document.title = "AXIS 双臂魔方";
   }, []);
+
+  useLayoutEffect(() => {
+    const boot = document.getElementById("axis-boot-poster");
+    const viewport = viewportRef.current;
+    if (!boot || !viewport || boot.parentElement === viewport) return;
+    boot.classList.add("cd-hero-poster");
+    viewport.appendChild(boot);
+  }, []);
+
+  useEffect(() => {
+    if (!posterOn) document.getElementById("axis-boot-poster")?.remove();
+  }, [posterOn]);
+
+  useEffect(() => {
+    if (!posterOn) return;
+    if (status.error) {
+      setPosterOn(false);
+      return;
+    }
+    let frame = 0;
+    const tick = () => {
+      const host = viewportRef.current?.querySelector<HTMLElement>(".cfop-teaching-stage");
+      if (host && isSolidHeroFrame(host.dataset)) {
+        setPosterOn(false);
+        return;
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [posterOn, status.error]);
 
   const prefersReducedMotion = useMemo(
     () =>
@@ -291,16 +329,8 @@ export default function ShowcaseHeroApp({
       : heroCutPhase === "xray-side"
         ? 0.32
         : 0;
-  const heroTelemetryLabel =
-    heroCutPhase === "black"
-      ? "INIT 00 // CAD-XRAY BOOT [00:00]"
-      : heroCutPhase === "xray-front"
-        ? "VIEW 01 // ORTHO FRONT [1:1] · X-RAY WIREFRAME"
-        : heroCutPhase === "xray-top-exploded"
-          ? "VIEW 02 // ORTHO TOP · EXPLODED ASSEMBLY [Δ=0.88]"
-          : heroCutPhase === "xray-side"
-            ? "VIEW 03 // ORTHO SIDE · CROSS-SECTION [Δ=0.32]"
-            : "LIVE 04 // PRO SPEED SOLVE · 54 STEPS";
+  const headerCut = visibleHeroCut(heroCutPhase, posterOn);
+  const heroTelemetryLabel = heroSubtitle(heroCutPhase, posterOn);
 
   const selectedPreset = heroShowcase === "solve-54" ? null : presetFormulas[heroShowcase] ?? null;
   const stagePersonal = heroShowcase === "solve-54" || !selectedPreset;
@@ -313,9 +343,11 @@ export default function ShowcaseHeroApp({
         <main className="cd-main" aria-label="机械指法展台">
           <div className="cd-stage-column">
             <div
+              ref={viewportRef}
               className={`cd-viewport ${effectiveXrayMode ? "is-xray" : ""}`}
               data-low-power={isLowPowerDevice ? "true" : "false"}
               data-hero-phase={heroCutPhase}
+              data-hero-poster={posterOn ? "visible" : "hidden"}
             >
               <TeachingStage
                 ref={stage}
@@ -342,18 +374,19 @@ export default function ShowcaseHeroApp({
                   <LazyXrayPostprocess />
                 </Suspense>
               )}
+              {posterOn && !adoptedPoster && <HeroPoster />}
               <div
-                className={`cd-hero-overlay is-phase-${heroCutPhase} ${prefersReducedMotion ? "is-reduced-motion" : ""}`}
+                className={`cd-hero-overlay is-phase-${headerCut} ${prefersReducedMotion ? "is-reduced-motion" : ""}`}
                 role="region"
                 aria-label="AXIS 竞速首秀展台"
-                data-hero-cut={heroCutPhase}
+                data-hero-cut={headerCut}
               >
-                {heroCutPhase === "black" && (
+                {heroCutPhase === "black" && !posterOn && (
                   <div className="cd-hero-blackout" aria-hidden="true">
                     <span className="cd-hero-blackout-code">AXIS // WUJI-HAND // CAD-XRAY [00:00]</span>
                   </div>
                 )}
-                {heroFlash && !prefersReducedMotion && !isLowPowerDevice && (
+                {heroFlash && !posterOn && !prefersReducedMotion && !isLowPowerDevice && (
                   <div className="cd-hero-cut-flash" aria-hidden="true" />
                 )}
                 <div className="cd-hero-reticle" aria-hidden="true">
@@ -374,28 +407,28 @@ export default function ShowcaseHeroApp({
                     <div className="cd-hero-cuts" role="group" aria-label="正交透视机位切镜">
                       <button
                         type="button"
-                        className={heroCutPhase === "xray-front" ? "is-active" : ""}
+                        className={headerCut === "xray-front" ? "is-active" : ""}
                         onClick={() => setHeroCutPhase("xray-front")}
                       >
                         正视 X-RAY
                       </button>
                       <button
                         type="button"
-                        className={heroCutPhase === "xray-top-exploded" ? "is-active" : ""}
+                        className={headerCut === "xray-top-exploded" ? "is-active" : ""}
                         onClick={() => setHeroCutPhase("xray-top-exploded")}
                       >
                         顶视爆炸
                       </button>
                       <button
                         type="button"
-                        className={heroCutPhase === "xray-side" ? "is-active" : ""}
+                        className={headerCut === "xray-side" ? "is-active" : ""}
                         onClick={() => setHeroCutPhase("xray-side")}
                       >
                         侧视剖面
                       </button>
                       <button
                         type="button"
-                        className={heroCutPhase === "solve" ? "is-active" : ""}
+                        className={headerCut === "solve" ? "is-active" : ""}
                         onClick={() => {
                           setHeroCutPhase("solve");
                           setTimerResetGen((n) => n + 1);
