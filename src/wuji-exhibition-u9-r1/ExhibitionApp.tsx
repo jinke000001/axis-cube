@@ -756,7 +756,7 @@ export default function ExhibitionApp({
                       void loadSampleSolve();
                     }}
                   >
-                    54步实测样片
+                    54步演示样片
                   </button>
                   <button
                     className="cd-tool"
@@ -913,7 +913,7 @@ export default function ExhibitionApp({
                           className="cd-tool solve-sample-button"
                           onClick={() => void loadSampleSolve()}
                         >
-                          54步实测样片
+                          54步演示样片
                         </button>
                       </div>
                       <small>颜色草稿可保存在本机；刷新后需重新导入照片。</small>
@@ -1414,7 +1414,7 @@ export default function ExhibitionApp({
                       className="cd-tool"
                       onClick={() => void loadSampleSolve()}
                     >
-                      载入 54 步实测样片预览
+                      载入 54 步演示样片预览
                     </button>
                   </div>
                 </div>
