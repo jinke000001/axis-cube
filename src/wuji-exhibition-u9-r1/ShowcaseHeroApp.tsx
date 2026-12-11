@@ -489,7 +489,7 @@ export default function ShowcaseHeroApp({
                 </div>
                 <div className="cd-hero-bottom">
                   <div className="cd-hero-copy">
-                    <div className="cd-hero-timer" aria-label={`竞速计时 ${heroTimerDisplay}`}>
+                    <div className="cd-hero-timer" aria-label={`竞速 LIVE，演示播放 ${heroTimerDisplay}`}>
                       <span className="cd-hero-timer-label">
                         <span
                           className={`cd-hero-live-dot ${heroTimerState.completedHold ? "is-held" : ""}`}
@@ -497,7 +497,10 @@ export default function ShowcaseHeroApp({
                         />
                         <span>竞速 LIVE</span>
                       </span>
-                      <span className="cd-hero-timer-value">{heroTimerDisplay}</span>
+                      <span className="cd-hero-timer-readout">
+                        <span className="cd-hero-timer-value">{heroTimerDisplay}</span>
+                        <span className="cd-hero-timer-note">演示播放</span>
+                      </span>
                     </div>
                     <div className="cd-hero-headline-group">
                       <h2>极速复原，拆解每一记指尖拨层</h2>
