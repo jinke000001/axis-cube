@@ -85,7 +85,9 @@ describe("hero poster hold", () => {
       const policy = readFileSync(file, "utf8").match(/Content-Security-Policy: ([^\n]+)/)?.[1] ?? "";
       const scriptSrc = policy.split(";").map((part) => part.trim()).find((part) => part.startsWith("script-src")) ?? "";
       expect(scriptSrc).toContain("script-src 'self' 'wasm-unsafe-eval'");
-      expect(scriptSrc).toContain(`'sha256-${hash}'`);
+      expect(scriptSrc).not.toContain(`sha256-${hash}`);
+      expect(scriptSrc).not.toContain("sha256-");
+      expect(policy).not.toContain("sha256-yO97Zc8EsFTjt6O/5XfbsyVusY8YJMyGbwC0a+gstCA=");
       expect(scriptSrc).not.toContain("unsafe-inline");
       expect(policy).not.toContain("'unsafe-eval'");
       expect(policy).toContain("style-src 'self' 'unsafe-inline'");
