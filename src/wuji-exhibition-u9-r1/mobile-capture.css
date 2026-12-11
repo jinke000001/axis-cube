@@ -744,23 +744,24 @@
 
 .cd-hero-copy h2 {
   margin: 0;
-  font-family: var(--nd-mono);
-  text-transform: uppercase;
-  font-size: clamp(21px, 5.8vw, 36px);
-  line-height: 1.06;
+  font-family: var(--nd-sans);
+  text-transform: none;
+  font-size: 36px;
+  line-height: 1.2;
   font-weight: 700;
   color: var(--nd-fg);
-  letter-spacing: -0.025em;
+  letter-spacing: 0;
 }
 
-.cd-hero-subtitle {
+.cd-hero-en {
   margin: 0;
-  font-family: var(--nd-sans);
-  font-size: clamp(13px, 1.45vw, 15px);
-  line-height: 1.4;
+  font-family: var(--nd-mono);
+  text-transform: uppercase;
+  font-size: 12px;
+  line-height: 1.2;
   font-weight: 500;
-  letter-spacing: 0.2px;
-  color: rgba(245, 245, 247, 0.86);
+  letter-spacing: 0.12em;
+  color: rgba(245, 245, 247, 0.46);
 }
 
 .cd-hero-desc {
@@ -857,15 +858,17 @@
   }
 
   .cd-hero-headline-group {
-    gap: 5px;
+    gap: 4px;
   }
 
   .cd-hero-copy h2 {
-    font-size: clamp(21px, 5.8vw, 26px);
+    font-size: 24px;
+    line-height: 1.25;
   }
 
-  .cd-hero-subtitle {
-    font-size: 13px;
+  .cd-hero-en {
+    font-size: 11px;
+    letter-spacing: 0.08em;
   }
 
   .cd-hero-desc {
@@ -924,11 +927,11 @@
   }
 
   .cd-hero-copy h2 {
-    font-size: 19px;
+    font-size: 18px;
   }
 
-  .cd-hero-subtitle {
-    font-size: 12px;
+  .cd-hero-en {
+    font-size: 10px;
   }
 
   .cd-hero-bottom {
@@ -2126,6 +2129,26 @@
     padding: 5px 4px;
     font-size: 10px;
     text-align: center;
+  }
+}
+
+/* Portrait: anchor the settings popover to the transport bar, not the
+   shortened trigger, so its controls stay inside the viewport. */
+@media (max-width: 760px) {
+  .cd-transport-bar {
+    position: relative;
+  }
+
+  .cd-tools-menu-wrap {
+    position: static;
+  }
+
+  .cd-view-tools.cd-tools-popover {
+    left: 0;
+    right: auto;
+    top: auto;
+    bottom: calc(100% + 8px);
+    max-width: 100%;
   }
 }
 
