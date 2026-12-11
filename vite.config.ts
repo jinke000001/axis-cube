@@ -1,8 +1,9 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { vendorChunkOutput } from "./vite.chunking.ts";
+import { heroPosterHtmlPlugin } from "./vite.hero-poster.ts";
 export default defineConfig({
-  plugins: [react()],
+  plugins: [heroPosterHtmlPlugin(), react()],
   test: {
     include: ["src/**/*.test.ts"],
     exclude: ["**/node_modules/**", "**/._*"],

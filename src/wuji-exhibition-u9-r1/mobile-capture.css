@@ -1867,6 +1867,10 @@
   pointer-events: none;
 }
 
+.cd-viewport[data-hero-poster="visible"] .cd-hero-cut-flash {
+  display: none !important;
+}
+
 .cd-hero-reticle {
   position: absolute;
   inset: 64px 28px 206px;
@@ -2020,7 +2024,7 @@
   z-index: 4;
   margin: 0;
   pointer-events: none;
-  background: #000000;
+  background-color: transparent;
 }
 
 .cd-viewport > #axis-boot-poster picture {
