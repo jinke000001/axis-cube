@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Plugin } from "vite";
 import {
   HERO_POSTER_BODY_MARKUP,
+  HERO_POSTER_BOOT_TAG,
   heroPosterHeadMarkup,
 } from "./src/wuji-exhibition-u9-r1/hero-poster-boot.ts";
 
@@ -15,7 +16,8 @@ export function heroPosterHtmlPlugin(): Plugin {
         if (html.includes('id="axis-boot-poster"')) return html;
         const portrait = readFileSync("public/hero/premiere-portrait.webp").toString("base64");
         const desktop = readFileSync("public/hero/premiere-desktop.webp").toString("base64");
-        const withHead = html.replace("</head>", `${heroPosterHeadMarkup(portrait, desktop)}</head>`);
+        const withBoot = html.replace('<meta charset="UTF-8"/>', `<meta charset="UTF-8"/>${HERO_POSTER_BOOT_TAG}`);
+        const withHead = withBoot.replace("</head>", `${heroPosterHeadMarkup(portrait, desktop)}</head>`);
         return withHead.replace("<body>", `<body>${HERO_POSTER_BODY_MARKUP}`);
       },
     },

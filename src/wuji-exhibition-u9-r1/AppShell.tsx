@@ -4,7 +4,6 @@ import "../style.css";
 import "../demonstrator/demonstrator.css";
 import "../wuji-exhibition-u8-r1/solve.css";
 import "./mobile-capture.css";
-import HeroPoster from "./HeroPoster";
 
 const HERO_SEEN_KEY = "axis.hero.seen.v12";
 
@@ -24,6 +23,7 @@ function shouldOpenHeroOnBoot(): boolean {
 }
 
 const INITIAL_HERO = shouldOpenHeroOnBoot();
+let initialPosterShell = INITIAL_HERO;
 
 // Pre-fire the active branch chunks immediately in parallel with the GLB preload.
 if (typeof window !== "undefined") {
@@ -39,14 +39,8 @@ const LazyShowcaseHeroApp = lazy(() => import("./ShowcaseHeroApp"));
 const LazyExhibitionApp = lazy(() => import("./ExhibitionApp"));
 
 function NothingBootShell() {
-  if (INITIAL_HERO) {
-    const hasEarlyPoster =
-      typeof document !== "undefined" && document.getElementById("axis-boot-poster") != null;
-    return (
-      <div className="cd-boot-shell is-poster" role="status" aria-label="正在加载展台">
-        {hasEarlyPoster ? null : <HeroPoster />}
-      </div>
-    );
+  if (initialPosterShell) {
+    return <div className="cd-boot-shell is-poster" role="status" aria-label="正在加载展台" />;
   }
   return (
     <div className="cd-boot-shell" role="status" aria-label="正在加载展台">
@@ -64,6 +58,7 @@ export default function AppShell() {
   const [heroRunKey, setHeroRunKey] = useState(0);
 
   const exitHeroToLibrary = useCallback(() => {
+    initialPosterShell = false;
     try {
       window.sessionStorage.setItem(HERO_SEEN_KEY, "1");
     } catch {
@@ -73,6 +68,7 @@ export default function AppShell() {
   }, []);
 
   const exitHeroToSolve = useCallback(() => {
+    initialPosterShell = false;
     try {
       window.sessionStorage.setItem(HERO_SEEN_KEY, "1");
     } catch {

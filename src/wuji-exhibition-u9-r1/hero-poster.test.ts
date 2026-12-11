@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { HERO_POSTER_BOOT_SCRIPT, heroPosterHeadMarkup } from "./hero-poster-boot";
+import { HERO_POSTER_BOOT_SCRIPT, HERO_POSTER_BOOT_TAG, heroPosterHeadMarkup } from "./hero-poster-boot";
 import { heroSubtitle, isSolidHeroFrame, visibleHeroCut, type HeroFrameMarks } from "./hero-poster";
 
 const solid: HeroFrameMarks = {
@@ -73,12 +73,14 @@ describe("hero poster hold", () => {
     expect(visibleHeroCut("xray-side", false)).toBe("xray-side");
   });
 
-  it("pins the boot script in CSP without allowing arbitrary inline scripts", () => {
+  it("hides non-home routes with a same-origin script the old CSP already allows", () => {
     const hash = createHash("sha256").update(HERO_POSTER_BOOT_SCRIPT).digest("base64");
     const markup = heroPosterHeadMarkup("QQ", "RR");
-    expect(markup).toContain(`<script>${HERO_POSTER_BOOT_SCRIPT}</script>`);
+    expect(markup).not.toContain("<script>");
     expect(markup).toContain("data:image/webp;base64,QQ");
     expect(markup).toContain("data:image/webp;base64,RR");
+    expect(HERO_POSTER_BOOT_TAG).toBe('<script src="/axis-boot.js"></script>');
+    expect(readFileSync("public/axis-boot.js", "utf8").trim()).toBe(HERO_POSTER_BOOT_SCRIPT);
     for (const file of ["public/_headers", "release/netlify/_headers"]) {
       const policy = readFileSync(file, "utf8").match(/Content-Security-Policy: ([^\n]+)/)?.[1] ?? "";
       const scriptSrc = policy.split(";").map((part) => part.trim()).find((part) => part.startsWith("script-src")) ?? "";
