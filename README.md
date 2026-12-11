@@ -1,58 +1,73 @@
-# AXIS · CFOP 指法演示器
+# AXIS 双臂魔方
 
-在固定的机械展台上，按原表公式观察双手机械指法。选择情形、核对拿法，再慢放、逐步观察或循环动作组。
+AXIS 双臂魔方是一个在浏览器里观看双手机械臂还原三阶魔方的演示站。访客可以看首页正在播放的还原过程，也可以打开公式库，用慢放和逐步看 119 个情形、121 段指法演示，或进入「还原我的魔方」。线上地址是 https://axis-cube-jinke.netlify.app/ 。
 
-**AXIS U9 r1 手机可用性修复版已上线。** 公式库开放 119 个情形和 121 段机械指法演示，保留主公式、替代式及原表指法。个人复原支持拍照或导入六面照片、核对颜色和观看白色机械手复原。
+这个地址现在打开的是 2026-11-15 发布的 U13 竞速首秀，对应分支 `feat/axis-u13-load-speed` 的提交 `65d9c4a`。该页标题仍是「AXIS · CFOP 指法演示」。下面两张图来自本分支：竖屏里机械手和魔方更大，标题写成「AXIS 双臂魔方」。
 
-[打开 AXIS](https://axis-cube-jinke.netlify.app/) · [还原我的魔方](https://axis-cube-jinke.netlify.app/solve) · [版本与验收记录](RELEASES.md)
+| 首页（本分支画面） | 公式库（本分支画面） |
+| --- | --- |
+| ![AXIS 双臂魔方首页，双手机械臂托着魔方](assets/readme/home-keyframe.png) | ![AXIS 双臂魔方公式库，教学原速下停在第一步](assets/readme/library-keyframe.png) |
 
-![AXIS 魔方指法演示器功能与使用说明图](assets/readme/axis-usage-guide.png)
+GitHub 默认分支 `main` 是更早的 U9 检查点，停在提交 `a03d44c`（2026-11-11）。标签 `axis-u9-r1` 指向其中的 `8baede9`。线上首秀的 `65d9c4a` 在 `a03d44c` 之后。本分支从该首秀继续改了竖屏构图和访客可见的名字；线上站点仍是 2026-11-15 发布的那一版。
 
-## 使用方式
+## 访客可以做什么
 
-- GAN 原表 119 个情形、121 条主/替代公式，保留原始编号、括号分组、重复动作、半圈方向与手指颜色。当前开放全部 121 段演示。
-- 桌面左侧目录独立滚动；手机用底部抽屉选择公式。列表和说明滚动不影响展台的位置、大小或视角。
-- 控制包括播放/暂停、上一步/下一步、0.6×／1×／2×、动作组循环、视角复位与手部透视。切换公式停在起始握姿，不自动播放。
-- 情形图、拿法、原表公式与完成检查始终可读。三维或动作资源加载失败时禁用演示，避免在新公式标题下播放旧动作。
+首页播放一段双手机械臂的完整复原演示，也可以换成两段 PLL 单公式。画面上的计时属于这段演示播放，不代表比赛成绩。
 
-原表蓝字为左食指、红字为右拇指、橙字为无名指。原表没有明确的左右手、支撑与接力步骤，由教学编排补全并在动作记录中区别标注。机械手是教学可视化，不代表实体机器人的执行能力。
+公式库收有 119 个情形（F2L 41、OLL 57、PLL 21）和 121 段演示，其中包含两条替代式。可以暂停，按上一步、下一步查看，教学速度里可以选择慢放 0.6×。切换公式后停在起始握姿。情形、拿法和公式在画面下方可以对照着看。三维或动作资源加载失败时，演示会停用，避免在新标题下播放上一段动作。
 
-在「还原我的魔方」中，按前、右、后、左、上、下录入六面。核对每面颜色，必要时改单格，再生成复原演示。照片在浏览器内处理，旧链接可继续定位原表情形。
+公式旁的颜色表示指法：蓝是左食指，红是右拇指，橙是无名指。机械手用来看清接触和换握，不代表实体机器人的执行能力。
+
+「还原我的魔方」可以从首页进入，也可以直接打开 https://axis-cube-jinke.netlify.app/solve 。按前、右、后、左、上、下录入六面，拍摄或导入照片后逐格核对颜色，再观看机械手演示复原。照片在浏览器内处理。
 
 ## 本地运行
 
-使用 Node.js 24。安装依赖、构建 U9 网页并启动静态预览。
+本分支的访客页面用仓库根目录的 Vite 构建，入口是 `index.html` 和 `src/main.tsx`。`netlify.toml` 把 Node.js 定为 24。
+
+安装依赖并打开开发服务器：
 
 ```sh
 npm ci
-node scripts/wuji-release/build.mjs --version axis-u9-r1
-npm exec -- vite preview --config release-u9-r1.vite.config.ts --outDir output/axis-netlify-u9-release-r1/site --host 127.0.0.1 --port 4173 --strictPort
+npm run dev
 ```
 
-[本地公式库](http://127.0.0.1:4173/) · [本地个人复原](http://127.0.0.1:4173/solve)
+开发服务器在 http://127.0.0.1:3421/ 。公式库和「还原我的魔方」在同一站点里切换，个人复原也可以直接打开 `/solve`。
 
-如需复现上一版，在干净目录执行 `node scripts/wuji-release/build.mjs --version axis-u8-r1`，独立输出位于 `output/axis-netlify-u8-release-r1`。
-
-公式深链接示例为 `/library/cfop/gan-f2l-40`。PLL 01 和 PLL 02 的替代式使用 `?variant=1`。
-
-## 验证与目录
+生成当前页面的静态文件：
 
 ```sh
-npm exec -- vitest run src/wuji-solve-u9-r1/flow.test.ts
+npm run build
+npm run preview
 ```
 
-- `src/wuji-exhibition-u9-r1/` 提供当前展台和手机录入布局，`src/wuji-solve-u9-r1/` 管理合法局面、动作生成及失败后的重试。展台沿用 U8 的公式与 C114 的动作。
-- `src/wuji-samples/` 和 `art/wuji-teaching/` 包含握姿、指尖侧拨、动作编排和校准数据。
-- `public/models/wuji-teaching/` 包含网页使用的白色机械手 GLB、模型说明和许可。
-- `src/core/`、`src/wuji-solve-v1/` 和 `vendor/` 提供照片识别、魔方状态与 CFOP 求解。
-- `release/axis-u9-r1-sources.json` 与 U8 对应的输入清单分别固定两版构建与产物身份。
+`npm run build` 执行 `tsc -b && vite build`，产物在 `dist/`。`npm run preview` 使用同一端口 3421。
 
-## 部署
+`scripts/wuji-release/build.mjs` 只接受 `axis-u8-r1`、`axis-u9-r1` 和 `axis-u10-r1`。它按 `release/` 里的输入清单核对源码哈希，对不上就停止。这些清单描述更早的检查点。在本分支上，U9 清单引用的 `art/wuji-teaching/left-side-flick-calibration.json` 已经不在该路径，同名文件位于 `art/wuji-teaching/compact/`。因此这条旧命令不能构建现在的访客页面。`netlify.toml` 里的构建命令仍是 `node scripts/wuji-release/build.mjs --version axis-u9-r1`，发布目录仍是 `output/axis-netlify-u9-release-r1/site`。那是 U9 冻结产物的配置。
 
-`netlify.toml` 使用 Node.js 24，构建命令与上面的 U9 本地构建相同，发布目录为 `output/axis-netlify-u9-release-r1/site`。构建校验源码输入与正式发布产物，逐文件清单位于发布目录的上一级。`scripts/wuji-release/prepare.mjs` 按清单导出发布文件，`scripts/wuji-release/check.mjs` 核对线上文件、路由与响应头。
+公式深链接写在路径里，例如 `/library/cfop/gan-f2l-40`。PLL 01 和 PLL 02 的替代式加上 `?variant=1`。
 
-正式部署、回退编号、实测范围及真机待验项见 [版本与验收记录](RELEASES.md)。
+运行已有测试：
+
+```sh
+npm test
+```
+
+`src/learning/cfop-library.test.ts` 核对 119 个情形，`src/demonstrator/catalog.test.ts` 核对 121 段公式，`src/wuji-solve-u9-r1/flow.test.ts` 覆盖个人复原流程。
+
+## 目录
+
+- `src/wuji-exhibition-u9-r1/` 是当前展台、首页首秀和手机录入界面。目录名仍带 U9，本分支的页面也在这里。
+- `src/wuji-solve-u9-r1/` 管理合法局面、动作生成和失败后的重试。
+- `src/wuji-samples/` 与 `art/wuji-teaching/` 放握姿、指尖侧拨、动作编排和校准数据。本分支的部分校准在 `art/wuji-teaching/compact/`。
+- `public/models/wuji-teaching/` 是网页使用的白色机械手 GLB、模型说明和许可。
+- `src/core/`、`src/wuji-solve-v1/` 和 `vendor/` 提供照片识别、魔方状态和 CFOP 求解。
+- `release/axis-u8-r1-sources.json`、`release/axis-u9-r1-sources.json`、`release/axis-u10-r1-sources.json` 固定的是这三版冻结构建的输入。
+- `assets/readme/axis-usage-guide.png` 是 U9 检查点留下的说明图，画的是当时的展台。上面两张图才是本分支的首页和公式库。
+
+## 版本记录
+
+[RELEASES.md](RELEASES.md) 记录 2026-11-11 的 U8 与 U9，包括当时的部署编号和验收范围。线上现在的 U13 首秀在那份记录之后，对应关系见本文开头。
 
 ## 来源与许可
 
-模型、求解器与测试照片的来源、固定版本、修改说明和许可见 [THIRD_PARTY.md](THIRD_PARTY.md)，原始许可随对应目录保留。项目原创代码目前未指定开源许可证；公开可见不等同于授予额外使用许可。
+模型、求解器和测试照片的来源、固定版本、修改说明和许可见 [THIRD_PARTY.md](THIRD_PARTY.md)。机械手模型的 MIT 许可声明保留在该文件和 `public/models/wuji-teaching/LICENSE.txt`。公式表的出处也写在那里。项目原创代码目前未指定开源许可证，仓库里不另加 LICENSE 文件。公开可见不等于授予额外使用许可。
