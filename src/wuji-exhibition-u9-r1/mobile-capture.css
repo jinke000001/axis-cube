@@ -726,6 +726,13 @@
   opacity: 0.92;
 }
 
+.cd-hero-timer-readout {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  max-width: 100%;
+}
+
 .cd-hero-timer-value {
   font-family: var(--nd-mono);
   font-size: clamp(28px, 3.2vw, 38px);
@@ -734,6 +741,16 @@
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   color: var(--nd-fg);
+}
+
+.cd-hero-timer-note {
+  font-family: var(--nd-sans);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1;
+  color: rgba(245, 245, 247, 0.55);
+  white-space: nowrap;
 }
 
 .cd-hero-headline-group {
@@ -1709,6 +1726,13 @@
 
 .cd-competition-duration {
   color: var(--nd-fg);
+}
+
+.cd-competition-demo {
+  margin-right: 4px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: rgba(245, 245, 247, 0.55);
 }
 
 /* Technical grid ticks on the 3D stage viewport */

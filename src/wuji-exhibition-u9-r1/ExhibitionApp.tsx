@@ -1097,7 +1097,11 @@ export default function ExhibitionApp({
                     竞速
                   </button>
                   {playbackMode === "competition" && (
-                    <span className="cd-competition-duration" aria-label="当前竞速实测时长">
+                    <span
+                      className="cd-competition-duration"
+                      aria-label={`演示播放 ${(status.duration ?? 0).toFixed(2)}s`}
+                    >
+                      <span className="cd-competition-demo">演示播放</span>
                       {(status.duration ?? 0).toFixed(2)}s
                     </span>
                   )}
