@@ -6,7 +6,7 @@ AXIS 双臂魔方是一个在浏览器里观看双手机械臂还原三阶魔方
 
 | 首页（本分支画面） | 公式库（本分支画面） |
 | --- | --- |
-| ![AXIS 双臂魔方首页，双手机械臂托着魔方](assets/readme/home-keyframe.png) | ![AXIS 双臂魔方公式库，指法演示停在教学原速](assets/readme/library-keyframe.png) |
+| ![AXIS 双臂魔方首页，双手机械臂托着魔方](assets/readme/home-keyframe.png) | ![AXIS 双臂魔方公式库，教学原速下停在第一步](assets/readme/library-keyframe.png) |
 
 GitHub 默认分支 `main` 是更早的 U9 检查点，停在提交 `a03d44c`（2026-11-11）。标签 `axis-u9-r1` 指向其中的 `8baede9`。线上首秀的 `65d9c4a` 在 `a03d44c` 之后。本分支从该首秀继续改了竖屏构图和访客可见的名字；线上站点仍是 2026-11-15 发布的那一版。
 
