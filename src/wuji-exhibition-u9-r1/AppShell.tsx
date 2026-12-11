@@ -4,6 +4,7 @@ import "../style.css";
 import "../demonstrator/demonstrator.css";
 import "../wuji-exhibition-u8-r1/solve.css";
 import "./mobile-capture.css";
+import HeroPoster from "./HeroPoster";
 
 const HERO_SEEN_KEY = "axis.hero.seen.v12";
 
@@ -38,6 +39,15 @@ const LazyShowcaseHeroApp = lazy(() => import("./ShowcaseHeroApp"));
 const LazyExhibitionApp = lazy(() => import("./ExhibitionApp"));
 
 function NothingBootShell() {
+  if (INITIAL_HERO) {
+    const hasEarlyPoster =
+      typeof document !== "undefined" && document.getElementById("axis-boot-poster") != null;
+    return (
+      <div className="cd-boot-shell is-poster" role="status" aria-label="正在加载展台">
+        {hasEarlyPoster ? null : <HeroPoster />}
+      </div>
+    );
+  }
   return (
     <div className="cd-boot-shell" role="status" aria-label="正在加载展台">
       <div className="cd-boot-reticle" aria-hidden="true" />

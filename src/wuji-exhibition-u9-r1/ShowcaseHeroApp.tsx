@@ -1,7 +1,9 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { SOLVED } from "../core/cube";
 import type { DemonstratorHandle, DemonstratorStatus, FormulaRecord } from "../demonstrator/types";
 import TeachingStage, { type StageOrthoCut } from "../wuji-exhibition-u8-r1/TeachingStage";
+import HeroPoster from "./HeroPoster";
+import { isSolidHeroFrame } from "./hero-poster";
 import { preloadWujiHandsModel } from "../wuji-samples/view";
 import type { HeroStageRestoreSource } from "./hero-solve54-data";
 import {
@@ -85,6 +87,11 @@ export default function ShowcaseHeroApp({
   onExitToSolve,
 }: ShowcaseHeroAppProps) {
   const stage = useRef<DemonstratorHandle>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const [posterOn, setPosterOn] = useState(true);
+  const [adoptedPoster] = useState(
+    () => typeof document !== "undefined" && document.getElementById("axis-boot-poster") != null,
+  );
   const [status, setStatus] = useState<DemonstratorStatus>(HERO_EMPTY_STATUS);
   const [heroShowcase, setHeroShowcase] = useState<HeroShowcaseKey>("solve-54");
   const [solve54Restore, setSolve54Restore] = useState<HeroStageRestoreSource | null>(null);
@@ -95,6 +102,37 @@ export default function ShowcaseHeroApp({
   useEffect(() => {
     document.title = "AXIS 双臂魔方";
   }, []);
+
+  useLayoutEffect(() => {
+    const boot = document.getElementById("axis-boot-poster");
+    const viewport = viewportRef.current;
+    if (!boot || !viewport || boot.parentElement === viewport) return;
+    boot.classList.add("cd-hero-poster");
+    viewport.appendChild(boot);
+  }, []);
+
+  useEffect(() => {
+    if (!posterOn) document.getElementById("axis-boot-poster")?.remove();
+  }, [posterOn]);
+
+  useEffect(() => {
+    if (!posterOn) return;
+    if (status.error) {
+      setPosterOn(false);
+      return;
+    }
+    let frame = 0;
+    const tick = () => {
+      const host = viewportRef.current?.querySelector<HTMLElement>(".cfop-teaching-stage");
+      if (host && isSolidHeroFrame(host.dataset)) {
+        setPosterOn(false);
+        return;
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [posterOn, status.error]);
 
   const prefersReducedMotion = useMemo(
     () =>
@@ -313,9 +351,11 @@ export default function ShowcaseHeroApp({
         <main className="cd-main" aria-label="机械指法展台">
           <div className="cd-stage-column">
             <div
+              ref={viewportRef}
               className={`cd-viewport ${effectiveXrayMode ? "is-xray" : ""}`}
               data-low-power={isLowPowerDevice ? "true" : "false"}
               data-hero-phase={heroCutPhase}
+              data-hero-poster={posterOn ? "visible" : "hidden"}
             >
               <TeachingStage
                 ref={stage}
@@ -342,13 +382,14 @@ export default function ShowcaseHeroApp({
                   <LazyXrayPostprocess />
                 </Suspense>
               )}
+              {posterOn && !adoptedPoster && <HeroPoster />}
               <div
                 className={`cd-hero-overlay is-phase-${heroCutPhase} ${prefersReducedMotion ? "is-reduced-motion" : ""}`}
                 role="region"
                 aria-label="AXIS 竞速首秀展台"
                 data-hero-cut={heroCutPhase}
               >
-                {heroCutPhase === "black" && (
+                {heroCutPhase === "black" && !posterOn && (
                   <div className="cd-hero-blackout" aria-hidden="true">
                     <span className="cd-hero-blackout-code">AXIS // WUJI-HAND // CAD-XRAY [00:00]</span>
                   </div>
